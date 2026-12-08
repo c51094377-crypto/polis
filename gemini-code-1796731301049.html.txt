@@ -1,0 +1,3343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>日本警察オープンワールドシミュレーター - 桜川高速＆都市編</title>
+  <style>
+    :root {
+      --bg-panel: rgba(12, 18, 28, 0.84);
+      --bg-card: rgba(25, 35, 52, 0.78);
+      --border: rgba(148, 175, 212, 0.24);
+      --accent: #38bdf8;
+      --accent-warn: #f59e0b;
+      --accent-danger: #ef4444;
+      --text: #f1f5f9;
+      --text-dim: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #3b82f6;
+      color: var(--text);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 10px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    #top-left-hud {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 245px;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .time-badge {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #7dd3fc;
+    }
+
+    .duty-badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      font-weight: 600;
+    }
+
+    .area-label {
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    #top-right-hud {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .top-utility-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .mini-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover, .mini-btn.active {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--accent);
+    }
+
+    #minimap-wrap {
+      position: relative;
+      width: 156px;
+      height: 156px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2px solid rgba(148, 175, 212, 0.5);
+      background: rgba(10, 16, 26, 0.9);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    #minimap-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #minimap-caption {
+      position: absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      color: #cbd5e1;
+      background: rgba(0, 0, 0, 0.65);
+      padding: 1px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    #radio-feed {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(440px, calc(100vw - 440px));
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .radio-msg {
+      background: rgba(10, 16, 27, 0.84);
+      border-left: 3px solid var(--accent);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #e2e8f0;
+    }
+
+    .radio-msg.warn {
+      border-left-color: var(--accent-warn);
+      color: #fde68a;
+    }
+
+    .radio-msg.alert {
+      border-left-color: var(--accent-danger);
+      color: #fecaca;
+    }
+
+    #center-reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.82);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.85);
+    }
+
+    #interact-prompt {
+      position: absolute;
+      top: 58%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(12, 19, 31, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.7);
+      color: #f8fafc;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      display: none;
+      white-space: nowrap;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    #bottom-left-guide {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      max-width: 420px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    #vehicle-telemetry {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      min-width: 220px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .speed-readout {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .speed-num {
+      font-size: 28px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #38bdf8;
+    }
+
+    .lamp-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .lamp-pill {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #94a3b8;
+    }
+
+    .lamp-pill.on-red {
+      background: rgba(239, 68, 68, 0.3);
+      border-color: #ef4444;
+      color: #fca5a5;
+    }
+
+    .lamp-pill.on-siren {
+      background: rgba(59, 130, 246, 0.34);
+      border-color: #60a5fa;
+      color: #bfdbfe;
+    }
+
+    .lamp-pill.on-light {
+      background: rgba(250, 204, 21, 0.26);
+      border-color: #facc15;
+      color: #fef08a;
+    }
+
+    /* タッチ操作UI（iPad / タッチモード） */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      display: none;
+    }
+
+    body.touch-active #touch-controls {
+      display: block;
+    }
+
+    body.touch-active #bottom-left-guide {
+      display: none;
+    }
+
+    #stick-zone {
+      position: absolute;
+      left: 22px;
+      bottom: 22px;
+      width: 136px;
+      height: 136px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #stick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 54px;
+      height: 54px;
+      margin-left: -27px;
+      margin-top: -27px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.55);
+      border: 2px solid rgba(224, 242, 254, 0.85);
+    }
+
+    #look-zone {
+      position: absolute;
+      top: 84px;
+      right: 12px;
+      bottom: 185px;
+      width: 46vw;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #touch-actions {
+      position: absolute;
+      right: 18px;
+      bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(2, 68px);
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .t-btn {
+      height: 54px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.42);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      touch-action: none;
+    }
+
+    .t-btn.active {
+      background: rgba(56, 189, 248, 0.45);
+      border-color: #38bdf8;
+    }
+
+    /* メニュー */
+    #menu-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 9, 16, 0.72);
+      backdrop-filter: blur(8px);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #menu-panel {
+      width: min(760px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+      background: rgba(13, 20, 33, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .menu-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      gap: 12px;
+    }
+
+    .menu-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .menu-sub {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .tab-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .setting-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .setting-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .setting-card label {
+      font-size: 12px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    select, input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    select {
+      background: #0f172a;
+      color: #f1f5f9;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: rgba(51, 65, 85, 0.75);
+      color: #f1f5f9;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .help-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .help-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .help-card h4 {
+      color: #7dd3fc;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
+    #dialog-modal {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      width: min(620px, calc(100vw - 32px));
+      background: rgba(11, 18, 30, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.65);
+      border-radius: 12px;
+      padding: 16px 18px;
+      z-index: 25;
+      display: none;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    #dialog-speaker {
+      font-size: 13px;
+      font-weight: 700;
+      color: #7dd3fc;
+      margin-bottom: 6px;
+    }
+
+    #dialog-body {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #f1f5f9;
+      margin-bottom: 12px;
+    }
+
+    .status-note {
+      font-size: 12px;
+      color: #93c5fd;
+      margin-top: 8px;
+      min-height: 18px;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hud">
+    <div id="top-left-hud" class="hud-box">
+      <div class="status-row">
+        <span id="clock-display" class="time-badge">10:15</span>
+        <span id="duty-display" class="duty-badge">地域警ら勤務</span>
+      </div>
+      <div class="status-row">
+        <span id="area-display" class="area-label">桜川中央市街</span>
+        <span id="fps-display" class="area-label">FPS: --</span>
+      </div>
+    </div>
+
+    <div id="radio-feed"></div>
+
+    <div id="top-right-hud">
+      <div class="top-utility-row">
+        <button class="mini-btn" id="quick-day">昼</button>
+        <button class="mini-btn" id="quick-dusk">夕</button>
+        <button class="mini-btn" id="quick-night">夜</button>
+        <button class="mini-btn" id="open-menu-btn">メニュー</button>
+      </div>
+      <div id="minimap-wrap">
+        <canvas id="minimap-canvas" width="156" height="156"></canvas>
+        <div id="minimap-caption">桜川市広域レーダー</div>
+      </div>
+    </div>
+
+    <div id="center-reticle"></div>
+    <div id="interact-prompt"></div>
+
+    <div id="bottom-left-guide" class="hud-box">
+      <strong>PC操作：</strong> クリックで視点ロック / WASD 移動 / Shift 走行 / E 乗降・調べる / C 車内視点切替 / J 赤色灯 / K サイレン / L ライト / ESC メニュー
+    </div>
+
+    <div id="vehicle-telemetry" class="hud-box">
+      <div class="speed-readout">
+        <span style="font-size:12px;color:#94a3b8;">210系クラウン警ら車</span>
+        <span><span id="speed-kmh" class="speed-num">0</span> <span style="font-size:12px;color:#cbd5e1;">km/h</span></span>
+      </div>
+      <div class="lamp-pills">
+        <span id="pill-light" class="lamp-pill">ヘッドライト</span>
+        <span id="pill-pat" class="lamp-pill">赤色警光灯</span>
+        <span id="pill-siren" class="lamp-pill">サイレン</span>
+        <span id="pill-cam" class="lamp-pill">外視点</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="touch-controls">
+    <div id="stick-zone">
+      <div id="stick-knob"></div>
+    </div>
+    <div id="look-zone"></div>
+    <div id="touch-actions">
+      <button class="t-btn" id="t-interact">乗降/操作</button>
+      <button class="t-btn" id="t-sprint">走行/加速</button>
+      <button class="t-btn" id="t-cam">車内/外視点</button>
+      <button class="t-btn" id="t-siren">赤灯/サイレン</button>
+    </div>
+  </div>
+
+  <div id="dialog-modal">
+    <div id="dialog-speaker"></div>
+    <div id="dialog-body"></div>
+    <div class="btn-row">
+      <button class="btn-primary" id="dialog-close">閉じる (E / Enter)</button>
+    </div>
+  </div>
+
+  <div id="menu-overlay">
+    <div id="menu-panel">
+      <div class="menu-header">
+        <div>
+          <div class="menu-title">日本警察オープンワールドシミュレーター（桜川市）</div>
+          <div class="menu-sub">カーブ道路・高架高速道路・桜川IC・桜川SA・210系クラウン警ら車・市民NPC・一般車両</div>
+        </div>
+        <button class="btn-primary" id="resume-btn">勤務開始 / 再開</button>
+      </div>
+
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="tab-settings">画質・環境設定</button>
+        <button class="tab-btn" data-tab="tab-models">3Dモデル読込 (GLB/glTF)</button>
+        <button class="tab-btn" data-tab="tab-save">セーブ・ロード</button>
+        <button class="tab-btn" data-tab="tab-help">操作方法・施設案内</button>
+      </div>
+
+      <div id="tab-settings" class="tab-content active">
+        <div class="setting-grid">
+          <div class="setting-card">
+            <label for="quality-preset">画質プリセット（iPad低負荷対応）</label>
+            <select id="quality-preset">
+              <option value="high">高画質（影高・高解像度）</option>
+              <option value="medium" selected>標準（バランス）</option>
+              <option value="low">低負荷（iPad推奨・影OFF）</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label for="draw-distance">描画距離: <span id="draw-distance-val">520m</span></label>
+            <input type="range" id="draw-distance" min="220" max="850" step="20" value="520" />
+          </div>
+          <div class="setting-card">
+            <label for="time-scale">時間経過速度</label>
+            <select id="time-scale">
+              <option value="0">一時停止</option>
+              <option value="1" selected>標準（1分/秒）</option>
+              <option value="5">高速（5分/秒）</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label for="input-mode">操作モード</label>
+            <select id="input-mode">
+              <option value="auto" selected>自動判別（PC / iPad）</option>
+              <option value="pc">PC（キーボード＆マウス）</option>
+              <option value="touch">タッチ（iPad仮想コントローラ）</option>
+            </select>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-secondary" id="teleport-ic-btn">桜川IC・高速道路へ移動</button>
+          <button class="btn-secondary" id="teleport-sa-btn">桜川サービスエリアへ移動</button>
+          <button class="btn-secondary" id="teleport-station-btn">桜川警察署へ移動</button>
+        </div>
+      </div>
+
+      <div id="tab-models" class="tab-content">
+        <div class="help-card" style="margin-bottom:12px;">
+          <h4>外部GLB / glTFモデル読み込み・差替</h4>
+          <p style="font-size:12.5px;color:#cbd5e1;margin-bottom:10px;">
+            ローカルの <code>.glb</code> / <code>.gltf</code> ファイルを読み込み、目の前に配置するか、210系クラウン警ら車モデルとして差し替えられます。外部モデルがない場合も内蔵3Dモデルで正常動作します。
+          </p>
+          <div class="btn-row">
+            <input type="file" id="glb-file-input" accept=".glb,.gltf" />
+            <button class="btn-secondary" id="spawn-glb-btn">目の前に配置</button>
+            <button class="btn-secondary" id="replace-patcar-btn">パトカーモデル差替</button>
+            <button class="btn-secondary" id="reset-patcar-btn">パトカー初期モデルに戻す</button>
+          </div>
+          <div class="status-note" id="glb-status">未選択（内蔵3Dモデル稼働中）</div>
+        </div>
+      </div>
+
+      <div id="tab-save" class="tab-content">
+        <div class="help-card">
+          <h4>ローカルセーブ / ロード（ブラウザ保存）</h4>
+          <p style="font-size:12.5px;color:#cbd5e1;">
+            現在の位置・乗車状態・時刻・画質設定をブラウザの <code>localStorage</code> に保存・復元します。
+          </p>
+          <div class="btn-row">
+            <button class="btn-primary" id="save-game-btn">セーブする</button>
+            <button class="btn-secondary" id="load-game-btn">ロードする</button>
+            <button class="btn-secondary" id="reset-save-btn">初期状態に戻す</button>
+          </div>
+          <div class="status-note" id="save-status"></div>
+        </div>
+      </div>
+
+      <div id="tab-help" class="tab-content">
+        <div class="help-list">
+          <div class="help-card">
+            <h4>基本操作・車両操作</h4>
+            <p>
+              <strong>移動/視点：</strong> WASD＋マウス（iPadは左スティック＋右ドラッグ）<br />
+              <strong>乗降・調べる：</strong> Eキー（iPadは「乗降/操作」）<br />
+              <strong>車内/外視点切替：</strong> Cキー（iPadは「車内/外視点」）<br />
+              <strong>緊急装備：</strong> J（赤色灯）/ K（サイレン）/ L（ライト）
+            </p>
+          </div>
+          <div class="help-card">
+            <h4>桜川市の道路・高速道路・施設</h4>
+            <p>
+              <strong>高速道路・桜川IC・桜川SA：</strong> 北側高架の桜川自動車道、ランプウェイ（IC）、売店・駐車マスを備えた桜川サービスエリアへ走行可能。<br />
+              <strong>カーブ道路・市街地：</strong> S字カーブの山麓道路、桜川警察署、桜川中央交番、コンビニ、病院、学校、公園、河川敷。
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    // =========================================================================
+    // 1. 設定管理 (settings.js)
+    // =========================================================================
+    class SettingsManager {
+      constructor() {
+        this.state = {
+          quality: 'medium',
+          drawDistance: 520,
+          timeScale: 1,
+          inputMode: 'auto',
+          simMinutes: 10 * 60 + 15
+        };
+        this.listeners = new Set();
+      }
+      onChange(fn) { this.listeners.add(fn); }
+      update(partial) {
+        Object.assign(this.state, partial);
+        this.listeners.forEach(fn => fn(this.state));
+      }
+    }
+
+    // =========================================================================
+    // 2. サウンド・サイレン合成 (audio / police.js 補助)
+    // =========================================================================
+    class SirenAudio {
+      constructor() {
+        this.ctx = null;
+        this.osc = null;
+        this.gain = null;
+        this.active = false;
+        this.phase = 0;
+      }
+      ensureCtx() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      setSiren(on) {
+        this.active = on;
+        if (!on) {
+          if (this.gain && this.ctx) {
+            this.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
+          }
+          return;
+        }
+        this.ensureCtx();
+        if (!this.ctx) return;
+        if (!this.osc) {
+          this.osc = this.ctx.createOscillator();
+          this.gain = this.ctx.createGain();
+          this.osc.type = 'sawtooth';
+          this.osc.frequency.value = 660;
+          this.gain.gain.value = 0;
+          this.osc.connect(this.gain);
+          this.gain.connect(this.ctx.destination);
+          this.osc.start();
+        }
+        this.gain.gain.setTargetAtTime(0.055, this.ctx.currentTime, 0.05);
+      }
+      update(dt) {
+        if (!this.active || !this.osc || !this.ctx) return;
+        this.phase += dt * 7.5;
+        // 日本の電子サイレン（ピーポー調の滑らかな高低変調）
+        const freq = 770 + Math.sin(this.phase) * 140;
+        this.osc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.02);
+      }
+    }
+
+    // =========================================================================
+    // 3. プロシージャルテクスチャ生成 (assets.js)
+    // =========================================================================
+    class AssetFactory {
+      constructor() {
+        this.loader = new GLTFLoader();
+        this.textures = {};
+      }
+
+      createRoadTexture(lanes = 2, isHighway = false) {
+        const key = `road_${lanes}_${isHighway}`;
+        if (this.textures[key]) return this.textures[key];
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = isHighway ? '#232830' : '#2c323b';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // アスファルト粒状ノイズ
+        for (let i = 0; i < 4500; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const v = 30 + Math.floor(Math.random() * 28);
+          ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+          ctx.fillRect(x, y, 2, 2);
+        }
+
+        // 左右白線（実線）
+        ctx.fillStyle = '#e8edf2';
+        ctx.fillRect(22, 0, 10, 512);
+        ctx.fillRect(480, 0, 10, 512);
+
+        if (isHighway) {
+          // 高速道路：黄色実線センター＋白破線車線
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(246, 0, 8, 512);
+          ctx.fillRect(260, 0, 8, 512);
+          ctx.fillStyle = '#f8fafc';
+          for (let y = 16; y < 512; y += 96) {
+            ctx.fillRect(136, y, 7, 48);
+            ctx.fillRect(372, y, 7, 48);
+          }
+        } else {
+          // 一般道：中央線（破線または実線）
+          ctx.fillStyle = '#f8fafc';
+          for (let y = 16; y < 512; y += 96) {
+            ctx.fillRect(252, y, 8, 46);
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        this.textures[key] = tex;
+        return tex;
+      }
+
+      createGrassTexture() {
+        if (this.textures.grass) return this.textures.grass;
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#3b6e3c';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 6000; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const g = 88 + Math.floor(Math.random() * 50);
+          const r = Math.floor(g * 0.52);
+          const b = Math.floor(g * 0.45);
+          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          ctx.fillRect(x, y, 2, 3);
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(36, 36);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        this.textures.grass = tex;
+        return tex;
+      }
+
+      createBuildingTexture(style = 'office') {
+        const key = `bldg_${style}`;
+        if (this.textures[key]) return this.textures[key];
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = style === 'police' ? '#cfd8e3' : style === 'hospital' ? '#e2e8f0' : '#b8c2cc';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // 目地ライン
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.25)';
+        ctx.lineWidth = 1;
+        for (let y = 0; y < 512; y += 32) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+        }
+
+        // 窓グリッド
+        const cols = 6;
+        const rows = 5;
+        const padX = 28;
+        const padY = 26;
+        const gapX = 78;
+        const gapY = 92;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const x = padX + c * gapX;
+            const y = padY + r * gapY;
+            ctx.fillStyle = '#1e3a5f';
+            ctx.fillRect(x, y, 42, 54);
+            // ガラス斜め反射ハイライト
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.28)';
+            ctx.beginPath();
+            ctx.moveTo(x + 4, y + 4);
+            ctx.lineTo(x + 24, y + 4);
+            ctx.lineTo(x + 8, y + 50);
+            ctx.lineTo(x + 4, y + 50);
+            ctx.closePath();
+            ctx.fill();
+            // サッシ枠
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x, y, 42, 54);
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        this.textures[key] = tex;
+        return tex;
+      }
+
+      createSignTexture(text, subText = '', bg = '#0f294a', fg = '#ffffff') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 512, 128);
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(8, 8, 496, 112);
+
+        ctx.fillStyle = fg;
+        ctx.font = 'bold 42px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 256, subText ? 48 : 66);
+
+        if (subText) {
+          ctx.font = 'bold 22px sans-serif';
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillText(subText, 256, 92);
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      createSideLiveryTexture(prefecture = '桜川県警', isPolice = true) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1024;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        // 上半分：ピュアホワイト / 下半分：グロスブラック
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, 1024, 148);
+        ctx.fillStyle = '#11161f';
+        ctx.fillRect(0, 148, 1024, 108);
+
+        // 境界ゴールドライン
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(0, 145, 1024, 4);
+
+        if (isPolice) {
+          // 前方ドア上部：都道府県警表記
+          ctx.fillStyle = '#11161f';
+          ctx.font = 'bold 44px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(prefecture, 185, 86);
+
+          // 旭日章エンブレム風マーク
+          ctx.save();
+          ctx.translate(455, 86);
+          ctx.fillStyle = '#d97706';
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 12; i++) {
+            const a = (i * Math.PI) / 6;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(a) * 24, Math.sin(a) * 24);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // 黒部分：POLICE ロゴ
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'italic 900 58px Arial, sans-serif';
+          ctx.fillText('POLICE', 210, 202);
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      createLicensePlateTexture(area = '桜川 800', kana = 'せ', num = '17-10', isPolice = true) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = isPolice ? '#f8fafc' : '#facc15';
+        ctx.fillRect(0, 0, 512, 256);
+        ctx.strokeStyle = isPolice ? '#15803d' : '#1e293b';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(10, 10, 492, 236);
+
+        ctx.fillStyle = isPolice ? '#14532d' : '#0f172a';
+        ctx.font = 'bold 46px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(area, 256, 74);
+
+        ctx.font = 'bold 92px Arial, "Hiragino Kaku Gothic ProN", sans-serif';
+        ctx.fillText(`${kana} ${num}`, 276, 188);
+        ctx.font = 'bold 54px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+        ctx.fillText(kana, 82, 184);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      loadGLTF(urlOrBuffer) {
+        return new Promise((resolve, reject) => {
+          this.loader.parse(
+            urlOrBuffer,
+            '',
+            (gltf) => resolve(gltf.scene),
+            (err) => reject(err)
+          );
+        });
+      }
+    }
+
+    // =========================================================================
+    // 4. 空・雲・環境光シェーダー管理 (sky & lighting)
+    // =========================================================================
+    class SkyAndLighting {
+      constructor(scene, renderer) {
+        this.scene = scene;
+        this.renderer = renderer;
+        this.sunDir = new THREE.Vector3(0.45, 0.72, 0.52).normalize();
+
+        // スカイシェーダー（空が真っ黒になるのを防ぐため常に大半径・深度書き込みOFFで描画）
+        const skyGeo = new THREE.SphereGeometry(950, 48, 32);
+        this.skyMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          fog: false,
+          uniforms: {
+            uSunDir: { value: this.sunDir.clone() },
+            uZenithColor: { value: new THREE.Color('#1d6fd8') },
+            uHorizonColor: { value: new THREE.Color('#bfe3ff') },
+            uSunColor: { value: new THREE.Color('#fff7d6') },
+            uCloudColor: { value: new THREE.Color('#ffffff') },
+            uTime: { value: 0 },
+            uCloudiness: { value: 0.45 }
+          },
+          vertexShader: `
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 uSunDir;
+            uniform vec3 uZenithColor;
+            uniform vec3 uHorizonColor;
+            uniform vec3 uSunColor;
+            uniform vec3 uCloudColor;
+            uniform float uTime;
+            uniform float uCloudiness;
+            varying vec3 vWorldPos;
+
+            float hash(vec2 p) {
+              return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+            }
+
+            float noise(vec2 p) {
+              vec2 i = floor(p);
+              vec2 f = fract(p);
+              vec2 u = f * f * (3.0 - 2.0 * f);
+              return mix(
+                mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+                mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+                u.y
+              );
+            }
+
+            float fbm(vec2 p) {
+              float v = 0.0;
+              float a = 0.5;
+              mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+              for (int i = 0; i < 4; i++) {
+                v += a * noise(p);
+                p = rot * p * 2.03 + vec2(13.7, 7.2);
+                a *= 0.5;
+              }
+              return v;
+            }
+
+            void main() {
+              vec3 dir = normalize(vWorldPos);
+              float h = clamp(dir.y, 0.0, 1.0);
+              // 空グラデーション（地平線から天頂へ滑らかに遷移、下方も水平色で黒潰れ防止）
+              float grad = pow(h, 0.55);
+              vec3 sky = mix(uHorizonColor, uZenithColor, grad);
+
+              // 太陽グロー＆円盤
+              float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+              sky += uSunColor * pow(sunAmt, 12.0) * 0.25;
+              sky += uSunColor * smoothstep(0.9985, 0.9996, sunAmt) * 1.4;
+
+              // 上空の雲層
+              if (dir.y > 0.03) {
+                vec2 uv = dir.xz / (dir.y + 0.18) * 1.35 + vec2(uTime * 0.012, uTime * 0.006);
+                float n = fbm(uv);
+                float cloudMask = smoothstep(0.52 - uCloudiness * 0.14, 0.78, n) * smoothstep(0.03, 0.25, dir.y);
+                vec3 cloudLit = mix(uCloudColor * 0.88, uSunColor, pow(sunAmt, 4.0) * 0.45);
+                sky = mix(sky, cloudLit, cloudMask * 0.88);
+              }
+
+              gl_FragColor = vec4(sky, 1.0);
+            }
+          `
+        });
+        this.skyMesh = new THREE.Mesh(skyGeo, this.skyMat);
+        this.skyMesh.frustumCulled = false;
+        this.skyMesh.renderOrder = -100;
+        scene.add(this.skyMesh);
+
+        // 環境光・半球光・平行光（影と立体感を確保）
+        this.hemiLight = new THREE.HemisphereLight('#d8eeff', '#4b6344', 1.15);
+        scene.add(this.hemiLight);
+
+        this.ambientLight = new THREE.AmbientLight('#b8d4f0', 0.35);
+        scene.add(this.ambientLight);
+
+        this.sunLight = new THREE.DirectionalLight('#fff4dc', 2.2);
+        this.sunLight.castShadow = true;
+        this.sunLight.shadow.mapSize.set(2048, 2048);
+        this.sunLight.shadow.camera.near = 10;
+        this.sunLight.shadow.camera.far = 420;
+        const d = 135;
+        this.sunLight.shadow.camera.left = -d;
+        this.sunLight.shadow.camera.right = d;
+        this.sunLight.shadow.camera.top = d;
+        this.sunLight.shadow.camera.bottom = -d;
+        this.sunLight.shadow.bias = -0.0005;
+        scene.add(this.sunLight);
+        scene.add(this.sunLight.target);
+
+        this.fog = new THREE.FogExp2('#b5daf8', 0.00115);
+        scene.fog = this.fog;
+      }
+
+      applyQuality(quality, drawDistance) {
+        if (quality === 'low') {
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+          this.renderer.shadowMap.enabled = false;
+          this.sunLight.castShadow = false;
+        } else if (quality === 'medium') {
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+          this.renderer.shadowMap.enabled = true;
+          this.sunLight.castShadow = true;
+          this.sunLight.shadow.mapSize.set(1536, 1536);
+        } else {
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.0));
+          this.renderer.shadowMap.enabled = true;
+          this.sunLight.castShadow = true;
+          this.sunLight.shadow.mapSize.set(2048, 2048);
+        }
+        this.fog.density = Math.max(0.0006, 0.62 / Math.max(220, drawDistance));
+      }
+
+      update(simMinutes, elapsedSec, focusPos) {
+        const dayFrac = (simMinutes % 1440) / 1440;
+        const sunAngle = (dayFrac - 0.25) * Math.PI * 2;
+        const elev = Math.sin(sunAngle);
+        const azim = Math.cos(sunAngle);
+
+        this.sunDir.set(azim * 0.75, Math.max(-0.18, elev), 0.48).normalize();
+        this.skyMat.uniforms.uSunDir.value.copy(this.sunDir);
+        this.skyMat.uniforms.uTime.value = elapsedSec;
+
+        const dayFactor = THREE.MathUtils.smoothstep(elev, -0.12, 0.35);
+        const duskFactor = Math.exp(-Math.pow((elev - 0.05) / 0.16, 2));
+
+        const dayZenith = new THREE.Color('#1a6ad4');
+        const duskZenith = new THREE.Color('#273b7a');
+        const nightZenith = new THREE.Color('#0c1830');
+
+        const dayHorizon = new THREE.Color('#c6e7ff');
+        const duskHorizon = new THREE.Color('#f59e6c');
+        const nightHorizon = new THREE.Color('#1b2e4b');
+
+        const zCol = nightZenith.clone().lerp(dayZenith, dayFactor).lerp(duskZenith, duskFactor * 0.65);
+        const hCol = nightHorizon.clone().lerp(dayHorizon, dayFactor).lerp(duskHorizon, duskFactor * 0.75);
+
+        this.skyMat.uniforms.uZenithColor.value.copy(zCol);
+        this.skyMat.uniforms.uHorizonColor.value.copy(hCol);
+        this.skyMat.uniforms.uCloudColor.value.copy(hCol).lerp(new THREE.Color('#ffffff'), 0.65);
+
+        this.fog.color.copy(hCol);
+        this.hemiLight.color.copy(hCol).lerp(new THREE.Color('#ffffff'), 0.35);
+        this.hemiLight.groundColor.set('#385235').lerp(new THREE.Color('#17202e'), 1.0 - dayFactor);
+        this.hemiLight.intensity = THREE.MathUtils.lerp(0.55, 1.25, dayFactor);
+        this.ambientLight.intensity = THREE.MathUtils.lerp(0.26, 0.42, dayFactor);
+
+        this.sunLight.color.set('#ffcf96').lerp(new THREE.Color('#fff8eb'), dayFactor);
+        this.sunLight.intensity = THREE.MathUtils.lerp(0.15, 2.35, dayFactor);
+
+        // 影カメラをプレイヤー/車両周辺に追従
+        const cx = focusPos ? focusPos.x : 0;
+        const cz = focusPos ? focusPos.z : 0;
+        this.sunLight.position.set(cx + this.sunDir.x * 140, Math.max(25, this.sunDir.y * 140), cz + this.sunDir.z * 140);
+        this.sunLight.target.position.set(cx, 0, cz);
+        this.sunLight.target.updateMatrixWorld();
+
+        return { isNight: dayFactor < 0.32, dayFactor };
+      }
+    }
+
+    // =========================================================================
+    // 5. 210系クラウン警らパトカー 精密3Dモデル (vehicle.js)
+    // =========================================================================
+    function createCrownPatcarModel(assets, prefText = '桜川県警') {
+      const root = new THREE.Group();
+
+      const whitePaint = new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        roughness: 0.22,
+        metalness: 0.15
+      });
+      const blackPaint = new THREE.MeshStandardMaterial({
+        color: 0x10151d,
+        roughness: 0.25,
+        metalness: 0.2
+      });
+      const chromeMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        roughness: 0.12,
+        metalness: 0.92
+      });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xeab308,
+        roughness: 0.25,
+        metalness: 0.85
+      });
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1e293b,
+        roughness: 0.08,
+        metalness: 0.1,
+        transmission: 0.35,
+        transparent: true,
+        opacity: 0.55
+      });
+      const interiorDark = new THREE.MeshStandardMaterial({
+        color: 0x1e242d,
+        roughness: 0.75,
+        metalness: 0.1
+      });
+      const tireMat = new THREE.MeshStandardMaterial({
+        color: 0x16181d,
+        roughness: 0.85,
+        metalness: 0.05
+      });
+      const redLensMat = new THREE.MeshStandardMaterial({
+        color: 0xdc2626,
+        emissive: 0xef4444,
+        emissiveIntensity: 1.4,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.88
+      });
+      const headLightMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xe0f2fe,
+        emissiveIntensity: 0.9,
+        roughness: 0.1
+      });
+      const tailLightMat = new THREE.MeshStandardMaterial({
+        color: 0xb91c1c,
+        emissive: 0xdc2626,
+        emissiveIntensity: 0.6,
+        roughness: 0.25
+      });
+
+      const liveryTex = assets.createSideLiveryTexture(prefText, true);
+      const liveryMat = new THREE.MeshStandardMaterial({
+        map: liveryTex,
+        roughness: 0.24,
+        metalness: 0.18
+      });
+
+      // 車体下部シャーシ＆サイドスカート
+      const underBody = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.28, 4.86), blackPaint);
+      underBody.position.set(0, 0.44, 0);
+      underBody.castShadow = true;
+      underBody.receiveShadow = true;
+      root.add(underBody);
+
+      // サイドボディ（白黒ツートン＋POLICE表記テクスチャ）
+      const sideGeo = new THREE.BoxGeometry(1.9, 0.56, 4.78);
+      const sideMesh = new THREE.Mesh(sideGeo, [liveryMat, liveryMat, whitePaint, blackPaint, blackPaint, blackPaint]);
+      sideMesh.position.set(0, 0.78, 0);
+      sideMesh.castShadow = true;
+      sideMesh.receiveShadow = true;
+      root.add(sideMesh);
+
+      // フロントフード（ボンネット：中央に特徴的な黒V字ノーズライン）
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.12, 1.32), whitePaint);
+      hood.position.set(0, 1.06, 1.66);
+      hood.rotation.x = 0.05;
+      hood.castShadow = true;
+      root.add(hood);
+
+      const hoodBlackV = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.02, 0.72), blackPaint);
+      hoodBlackV.position.set(0, 1.125, 1.98);
+      hoodBlackV.rotation.x = 0.06;
+      hoodBlackV.rotation.y = Math.PI * 0.25;
+      root.add(hoodBlackV);
+
+      // トランクデッキ（リアデッキ）
+      const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.14, 1.02), whitePaint);
+      trunk.position.set(0, 1.07, -1.82);
+      trunk.rotation.x = -0.04;
+      trunk.castShadow = true;
+      root.add(trunk);
+
+      // 210系クラウン特有の大型フロントグリル＆メッキ枠＆王冠バッジ
+      const grilleFrame = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.36, 0.14), chromeMat);
+      grilleFrame.position.set(0, 0.82, 2.38);
+      grilleFrame.rotation.x = -0.14;
+      root.add(grilleFrame);
+
+      const grilleInner = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.28, 0.15), blackPaint);
+      grilleInner.position.set(0, 0.82, 2.39);
+      grilleInner.rotation.x = -0.14;
+      root.add(grilleInner);
+
+      // グリル横フィン
+      for (let i = -2; i <= 2; i++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.02, 0.16), chromeMat);
+        slat.position.set(0, 0.82 + i * 0.052, 2.395);
+        slat.rotation.x = -0.14;
+        root.add(slat);
+      }
+
+      // 中央エンブレム（王冠/旭日章）
+      const emblem = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.04, 18), goldMat);
+      emblem.rotation.x = Math.PI * 0.5 - 0.14;
+      emblem.position.set(0, 0.86, 2.46);
+      root.add(emblem);
+
+      // フロントバンパー＆前面赤色LED灯＆ナンバープレート
+      const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.28, 0.24), blackPaint);
+      frontBumper.position.set(0, 0.52, 2.36);
+      frontBumper.castShadow = true;
+      root.add(frontBumper);
+
+      const frontRedL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.05), redLensMat);
+      frontRedL.position.set(0.46, 0.56, 2.47);
+      root.add(frontRedL);
+
+      const frontRedR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.05), redLensMat);
+      frontRedR.position.set(-0.46, 0.56, 2.47);
+      root.add(frontRedR);
+
+      const plateTex = assets.createLicensePlateTexture('桜川 800', 'せ', '17-10', true);
+      const plateMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.35 });
+      const frontPlate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 0.03), plateMat);
+      frontPlate.position.set(0, 0.56, 2.48);
+      root.add(frontPlate);
+
+      const rearPlate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 0.03), plateMat);
+      rearPlate.position.set(0, 0.78, -2.41);
+      root.add(rearPlate);
+
+      // ヘッドライト（左右・シャープな造形＋プロジェクター）
+      [-0.74, 0.74].forEach(x => {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.16), headLightMat);
+        hl.position.set(x, 0.86, 2.32);
+        hl.rotation.y = x > 0 ? 0.22 : -0.22;
+        root.add(hl);
+      });
+
+      // テールランプ（左右）
+      [-0.68, 0.68].forEach(x => {
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.08), tailLightMat);
+        tl.position.set(x, 0.94, -2.38);
+        root.add(tl);
+      });
+
+      // キャビン（ルーフ・ピラー・ガラス・内装）
+      const cabinGroup = new THREE.Group();
+      root.add(cabinGroup);
+
+      const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.07, 1.88), whitePaint);
+      roofPanel.position.set(0, 1.56, -0.14);
+      roofPanel.castShadow = true;
+      cabinGroup.add(roofPanel);
+
+      // サイドピラー（A/B/Cピラー）
+      [-0.72, 0.72].forEach(x => {
+        const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.08), blackPaint);
+        aPillar.position.set(x, 1.32, 0.86);
+        aPillar.rotation.x = -0.56;
+        cabinGroup.add(aPillar);
+
+        const bPillar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 0.1), blackPaint);
+        bPillar.position.set(x, 1.31, -0.12);
+        cabinGroup.add(bPillar);
+
+        const cPillar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.54, 0.1), blackPaint);
+        cPillar.position.set(x, 1.32, -1.16);
+        cPillar.rotation.x = 0.55;
+        cabinGroup.add(cPillar);
+
+        // サイドミラー
+        const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.14), whitePaint);
+        mirror.position.set(x * 1.32, 1.08, 0.92);
+        cabinGroup.add(mirror);
+      });
+
+      // フロントガラス・リアガラス・サイドガラス
+      const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.56, 0.04), glassMat);
+      frontGlass.position.set(0, 1.31, 0.88);
+      frontGlass.rotation.x = -0.56;
+      cabinGroup.add(frontGlass);
+
+      const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.54, 0.04), glassMat);
+      rearGlass.position.set(0, 1.31, -1.18);
+      rearGlass.rotation.x = 0.55;
+      cabinGroup.add(rearGlass);
+
+      [-0.73, 0.73].forEach(x => {
+        const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.42, 1.82), glassMat);
+        sideGlass.position.set(x, 1.31, -0.14);
+        cabinGroup.add(sideGlass);
+      });
+
+      // 車内（ダッシュボード・右ハンドル・座席）
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.24, 0.52), interiorDark);
+      dash.position.set(0, 1.02, 0.82);
+      cabinGroup.add(dash);
+
+      const steeringWheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 10, 24), interiorDark);
+      steeringWheel.position.set(-0.38, 1.08, 0.52);
+      steeringWheel.rotation.x = -0.42;
+      cabinGroup.add(steeringWheel);
+
+      [-0.38, 0.38].forEach(x => {
+        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.14), interiorDark);
+        seatBack.position.set(x, 1.12, -0.26);
+        seatBack.rotation.x = -0.14;
+        cabinGroup.add(seatBack);
+
+        const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.46), interiorDark);
+        seatBase.position.set(x, 0.86, -0.02);
+        cabinGroup.add(seatBase);
+      });
+
+      // 警察仕様：ルーフ昇降機＆赤色散光式警光灯（バー＋両端赤色ドーム）
+      const lightbarGroup = new THREE.Group();
+      lightbarGroup.position.set(0, 1.59, -0.16);
+      root.add(lightbarGroup);
+
+      const visorBase = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.14, 0.68), whitePaint);
+      visorBase.position.set(0, 0.06, 0);
+      visorBase.castShadow = true;
+      lightbarGroup.add(visorBase);
+
+      const visorSignTex = assets.createSignTexture(prefText, '', '#f8fafc', '#11161f');
+      const visorFront = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.96, 0.11),
+        new THREE.MeshBasicMaterial({ map: visorSignTex })
+      );
+      visorFront.position.set(0, 0.06, 0.345);
+      lightbarGroup.add(visorFront);
+
+      const barCenter = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.13, 0.32), redLensMat);
+      barCenter.position.set(0, 0.19, 0);
+      lightbarGroup.add(barCenter);
+
+      const domeL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.14, 16), redLensMat);
+      domeL.position.set(0.56, 0.19, 0);
+      lightbarGroup.add(domeL);
+
+      const domeR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.14, 16), redLensMat);
+      domeR.position.set(-0.56, 0.19, 0);
+      lightbarGroup.add(domeR);
+
+      // ホイール（4輪・回転＆操舵用グループ）
+      const wheelSpecs = [
+        { x: -0.92, y: 0.37, z: 1.52, front: true },
+        { x: 0.92, y: 0.37, z: 1.52, front: true },
+        { x: -0.92, y: 0.37, z: -1.48, front: false },
+        { x: 0.92, y: 0.37, z: -1.48, front: false }
+      ];
+      const wheels = [];
+      wheelSpecs.forEach(spec => {
+        const steerPivot = new THREE.Group();
+        steerPivot.position.set(spec.x, spec.y, spec.z);
+        const spinPivot = new THREE.Group();
+
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.24, 24), tireMat);
+        tire.rotation.z = Math.PI * 0.5;
+        tire.castShadow = true;
+        spinPivot.add(tire);
+
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.25, 16), chromeMat);
+        rim.rotation.z = Math.PI * 0.5;
+        spinPivot.add(rim);
+
+        steerPivot.add(spinPivot);
+        root.add(steerPivot);
+        wheels.push({ steerPivot, spinPivot, front: spec.front });
+      });
+
+      return {
+        root,
+        cabinGroup,
+        steeringWheel,
+        wheels,
+        redLensMat,
+        headLightMat
+      };
+    }
+
+    // =========================================================================
+    // 6. 関節付きヒューマンNPC（市民・警官）(npc.js)
+    // =========================================================================
+    function createHumanRig(shirtHex = 0x3b82f6, pantsHex = 0x1e293b, skinHex = 0xf2c6a0, isPolice = false) {
+      const root = new THREE.Group();
+      const torso = new THREE.Group();
+      torso.position.y = 1.05;
+      root.add(torso);
+
+      const torsoMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.44, 0.56, 0.24),
+        new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.65 })
+      );
+      torsoMesh.position.y = 0.28;
+      torsoMesh.castShadow = true;
+      torso.add(torsoMesh);
+
+      const neck = new THREE.Group();
+      neck.position.set(0, 0.58, 0);
+      torso.add(neck);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.135, 16, 14),
+        new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.55 })
+      );
+      head.position.y = 0.13;
+      head.castShadow = true;
+      neck.add(head);
+
+      const hair = new THREE.Mesh(
+        new THREE.SphereGeometry(0.142, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+        new THREE.MeshStandardMaterial({ color: isPolice ? 0x111827 : 0x27272a, roughness: 0.7 })
+      );
+      hair.position.y = 0.14;
+      neck.add(hair);
+
+      if (isPolice) {
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.145, 0.15, 0.09, 16),
+          new THREE.MeshStandardMaterial({ color: 0x172554, roughness: 0.5 })
+        );
+        cap.position.y = 0.24;
+        neck.add(cap);
+      }
+
+      function makeLimb(w, h, d, col) {
+        const pivot = new THREE.Group();
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(w, h, d),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 })
+        );
+        mesh.position.y = -h * 0.5;
+        mesh.castShadow = true;
+        pivot.add(mesh);
+        return pivot;
+      }
+
+      const leftShoulder = makeLimb(0.12, 0.48, 0.12, shirtHex);
+      leftShoulder.position.set(-0.29, 0.52, 0);
+      torso.add(leftShoulder);
+
+      const rightShoulder = makeLimb(0.12, 0.48, 0.12, shirtHex);
+      rightShoulder.position.set(0.29, 0.52, 0);
+      torso.add(rightShoulder);
+
+      const leftHip = makeLimb(0.15, 0.52, 0.15, pantsHex);
+      leftHip.position.set(-0.12, 1.04, 0);
+      root.add(leftHip);
+
+      const rightHip = makeLimb(0.15, 0.52, 0.15, pantsHex);
+      rightHip.position.set(0.12, 1.04, 0);
+      root.add(rightHip);
+
+      return {
+        root,
+        torso,
+        neck,
+        leftShoulder,
+        rightShoulder,
+        leftHip,
+        rightHip,
+        animateWalk(phase, speedRatio) {
+          const swing = Math.sin(phase) * 0.65 * speedRatio;
+          leftHip.rotation.x = swing;
+          rightHip.rotation.x = -swing;
+          leftShoulder.rotation.x = -swing * 0.8;
+          rightShoulder.rotation.x = swing * 0.8;
+          torso.position.y = 1.05 + Math.abs(Math.cos(phase)) * 0.03 * speedRatio;
+        }
+      };
+    }
+
+    // =========================================================================
+    // 7. 桜川市ワールド（カーブ道路・高速道路・IC・SA・市街地）(world.js)
+    // =========================================================================
+    class SakuragawaWorld {
+      constructor(scene, assets) {
+        this.scene = scene;
+        this.assets = assets;
+        this.colliders = []; // { minX, maxX, minZ, maxZ, minY, maxY, label }
+        this.interactables = []; // { pos, radius, label, action }
+        this.roadPaths = []; // 車両走行用スプライン/折れ線配列
+        this.highwayPaths = [];
+        this.trafficLights = [];
+        this.streetLamps = [];
+        this.windowMats = [];
+
+        this.buildTerrain();
+        this.buildRoadNetworkAndCurves();
+        this.buildHighwayICAndSA();
+        this.buildCityBuildingsAndLandmarks();
+        this.buildSceneryAndMountains();
+      }
+
+      addBoxCollider(x, z, w, d, minY = 0, maxY = 10, label = '障害物') {
+        this.colliders.push({
+          minX: x - w * 0.5,
+          maxX: x + w * 0.5,
+          minZ: z - d * 0.5,
+          maxZ: z + d * 0.5,
+          minY,
+          maxY,
+          label
+        });
+      }
+
+      buildTerrain() {
+        const grassTex = this.assets.createGrassTexture();
+        const ground = new THREE.Mesh(
+          new THREE.PlaneGeometry(1400, 1400),
+          new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.92 })
+        );
+        ground.rotation.x = -Math.PI * 0.5;
+        ground.receiveShadow = true;
+        this.scene.add(ground);
+
+        // 桜川（東側を流れる河川）
+        const river = new THREE.Mesh(
+          new THREE.PlaneGeometry(54, 1400),
+          new THREE.MeshStandardMaterial({
+            color: 0x1d6f8a,
+            roughness: 0.18,
+            metalness: 0.45
+          })
+        );
+        river.rotation.x = -Math.PI * 0.5;
+        river.position.set(195, 0.04, 0);
+        this.scene.add(river);
+      }
+
+      addCurvedRoadRibbon(points3, width, mat, yOffset = 0.08) {
+        const curve = new THREE.CatmullRomCurve3(points3, false, 'catmullrom', 0.35);
+        const segs = 120;
+        const pts = curve.getSpacedPoints(segs);
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+
+        let totalLen = 0;
+        for (let i = 0; i < pts.length; i++) {
+          if (i > 0) totalLen += pts[i].distanceTo(pts[i - 1]);
+          const p = pts[i];
+          const tangent = curve.getTangentAt(i / segs).normalize();
+          const right = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+
+          const leftPos = p.clone().addScaledVector(right, -width * 0.5);
+          const rightPos = p.clone().addScaledVector(right, width * 0.5);
+
+          positions.push(leftPos.x, p.y + yOffset, leftPos.z);
+          positions.push(rightPos.x, p.y + yOffset, rightPos.z);
+
+          const vCoord = totalLen / 14;
+          uvs.push(0, vCoord, 1, vCoord);
+
+          if (i < segs) {
+            const base = i * 2;
+            indices.push(base, base + 1, base + 2);
+            indices.push(base + 1, base + 3, base + 2);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.receiveShadow = true;
+        mesh.castShadow = true;
+        this.scene.add(mesh);
+        return pts;
+      }
+
+      buildRoadNetworkAndCurves() {
+        const roadTex = this.assets.createRoadTexture(2, false);
+        const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.78 });
+
+        // 市街地幹線道路（南北・東西）
+        const nsMain = new THREE.Mesh(new THREE.PlaneGeometry(14, 420), roadMat);
+        nsMain.rotation.x = -Math.PI * 0.5;
+        nsMain.position.set(0, 0.07, 10);
+        nsMain.receiveShadow = true;
+        this.scene.add(nsMain);
+
+        const ewMain = new THREE.Mesh(new THREE.PlaneGeometry(420, 14), roadMat);
+        ewMain.rotation.x = -Math.PI * 0.5;
+        ewMain.position.set(0, 0.07, 0);
+        ewMain.receiveShadow = true;
+        this.scene.add(ewMain);
+
+        // 桜川大橋（川を渡る幹線）
+        const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(16, 1.2, 68), roadMat);
+        bridgeDeck.position.set(195, 1.6, 0);
+        bridgeDeck.castShadow = true;
+        bridgeDeck.receiveShadow = true;
+        this.scene.add(bridgeDeck);
+
+        // 複雑でカーブの多い山麓・郊外ワインディング道路（西〜南西〜南）
+        const curvePts1 = [
+          new THREE.Vector3(-7, 0, -140),
+          new THREE.Vector3(-48, 0, -110),
+          new THREE.Vector3(-88, 0, -55),
+          new THREE.Vector3(-62, 0, 15),
+          new THREE.Vector3(-115, 0, 75),
+          new THREE.Vector3(-145, 0, 145),
+          new THREE.Vector3(-75, 0, 185),
+          new THREE.Vector3(0, 0, 175)
+        ];
+        const path1 = this.addCurvedRoadRibbon(curvePts1, 11, roadMat, 0.08);
+        this.roadPaths.push(path1);
+
+        // 南東カーブループ（病院・学校・河川敷沿い）
+        const curvePts2 = [
+          new THREE.Vector3(7, 0, 175),
+          new THREE.Vector3(65, 0, 165),
+          new THREE.Vector3(115, 0, 110),
+          new THREE.Vector3(92, 0, 48),
+          new THREE.Vector3(145, 0, 5)
+        ];
+        const path2 = this.addCurvedRoadRibbon(curvePts2, 11, roadMat, 0.08);
+        this.roadPaths.push(path2);
+
+        // 信号機（中央交差点）
+        this.addTrafficSignal(10, 10, -Math.PI * 0.25);
+        this.addTrafficSignal(-10, -10, Math.PI * 0.75);
+
+        // 街灯配置
+        for (let z = -120; z <= 150; z += 45) {
+          this.addStreetLamp(-9.5, z);
+          this.addStreetLamp(9.5, z);
+        }
+      }
+
+      buildHighwayICAndSA() {
+        const hwTex = this.assets.createRoadTexture(4, true);
+        const hwMat = new THREE.MeshStandardMaterial({ map: hwTex, roughness: 0.72 });
+        const pierMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
+
+        // 北側を東西に走る高架「桜川自動車道」（y = 8.5m、大カーブ付き）
+        const hwPts = [
+          new THREE.Vector3(-280, 8.5, -210),
+          new THREE.Vector3(-140, 8.5, -225),
+          new THREE.Vector3(0, 8.5, -215),
+          new THREE.Vector3(140, 8.5, -195),
+          new THREE.Vector3(280, 8.5, -210)
+        ];
+        const hwPath = this.addCurvedRoadRibbon(hwPts, 18, hwMat, 0);
+        this.highwayPaths.push(hwPath);
+
+        // 高架橋脚＆当たり判定
+        for (let i = 4; i < hwPath.length; i += 10) {
+          const p = hwPath[i];
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(2.2, p.y, 2.2), pierMat);
+          pier.position.set(p.x, p.y * 0.5, p.z);
+          pier.castShadow = true;
+          pier.receiveShadow = true;
+          this.scene.add(pier);
+          this.addBoxCollider(p.x, p.z, 2.4, 2.4, 0, p.y, '高速道路橋脚');
+        }
+
+        // 桜川インターチェンジ（IC）：高速本線から地上幹線（x=0）へ降りるカーブランプロード
+        const icRampPts = [
+          new THREE.Vector3(36, 8.5, -214),
+          new THREE.Vector3(58, 5.5, -182),
+          new THREE.Vector3(44, 2.4, -148),
+          new THREE.Vector3(8, 0.2, -125),
+          new THREE.Vector3(0, 0.08, -95)
+        ];
+        this.addCurvedRoadRibbon(icRampPts, 9.5, roadMatOrHw(hwMat), 0);
+
+        // IC料金所ゲート＆案内標識
+        const tollBooth = new THREE.Mesh(
+          new THREE.BoxGeometry(16, 4.2, 4.5),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 })
+        );
+        tollBooth.position.set(22, 2.1, -136);
+        tollBooth.rotation.y = -0.45;
+        tollBooth.castShadow = true;
+        this.scene.add(tollBooth);
+        this.addBoxCollider(22, -136, 16, 4.5, 0, 4.5, '桜川IC料金所');
+
+        const icSignTex = this.assets.createSignTexture('桜川インターチェンジ', 'SAKURAGAWA IC  高速道路入口', '#0b5d3b', '#ffffff');
+        const icSign = new THREE.Mesh(
+          new THREE.BoxGeometry(9, 2.2, 0.3),
+          new THREE.MeshStandardMaterial({ map: icSignTex, roughness: 0.4 })
+        );
+        icSign.position.set(14, 5.6, -120);
+        this.scene.add(icSign);
+
+        // 桜川サービスエリア（SA）：北西高台エリア（x = -155, z = -155）
+        const saGround = new THREE.Mesh(
+          new THREE.BoxGeometry(78, 0.16, 62),
+          new THREE.MeshStandardMaterial({ color: 0x333a45, roughness: 0.82 })
+        );
+        saGround.position.set(-155, 0.08, -155);
+        saGround.receiveShadow = true;
+        this.scene.add(saGround);
+
+        // SAコマーシャル建屋（売店・スナックコーナー・トイレ）
+        const saBldg = new THREE.Mesh(
+          new THREE.BoxGeometry(26, 5.4, 12),
+          new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 })
+        );
+        saBldg.position.set(-155, 2.7, -168);
+        saBldg.castShadow = true;
+        saBldg.receiveShadow = true;
+        this.scene.add(saBldg);
+        this.addBoxCollider(-155, -168, 26, 12, 0, 6, '桜川SA建屋');
+
+        const saSignTex = this.assets.createSignTexture('桜川サービスエリア', 'SAKURAGAWA SA  休憩・売店・駐車', '#0b5d3b', '#ffffff');
+        const saSign = new THREE.Mesh(
+          new THREE.BoxGeometry(10, 2.4, 0.3),
+          new THREE.MeshStandardMaterial({ map: saSignTex, roughness: 0.4 })
+        );
+        saSign.position.set(-155, 7.2, -162);
+        this.scene.add(saSign);
+
+        // SA駐車枠ライン
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+        for (let i = -4; i <= 4; i++) {
+          const mark = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.18), lineMat);
+          mark.rotation.x = -Math.PI * 0.5;
+          mark.position.set(-155 + i * 6.5, 0.18, -142);
+          this.scene.add(mark);
+        }
+
+        this.interactables.push({
+          pos: new THREE.Vector3(-155, 1.5, -160),
+          radius: 7,
+          label: '桜川サービスエリア案内を確認する',
+          action: () => ({
+            speaker: '桜川SA 道路情報ターミナル',
+            body: '桜川自動車道・桜川インターチェンジ方面へ接続しています。休憩エリアでは居眠り運転防止や安全運転を呼びかけています。'
+          })
+        });
+
+        function roadMatOrHw(m) { return m; }
+      }
+
+      buildCityBuildingsAndLandmarks() {
+        const bldgTex = this.assets.createBuildingTexture('office');
+        const policeTex = this.assets.createBuildingTexture('police');
+        const hospTex = this.assets.createBuildingTexture('hospital');
+
+        // 桜川警察署（北西街区）
+        const station = new THREE.Mesh(
+          new THREE.BoxGeometry(30, 15, 20),
+          new THREE.MeshStandardMaterial({ map: policeTex, roughness: 0.55 })
+        );
+        station.position.set(-34, 7.5, -28);
+        station.castShadow = true;
+        station.receiveShadow = true;
+        this.scene.add(station);
+        this.addBoxCollider(-34, -28, 30, 20, 0, 16, '桜川警察署');
+
+        const stSign = new THREE.Mesh(
+          new THREE.BoxGeometry(8.5, 1.6, 0.25),
+          new THREE.MeshStandardMaterial({ map: this.assets.createSignTexture('桜川県警 桜川警察署', 'SAKURAGAWA POLICE STATION', '#1e293b', '#f8fafc') })
+        );
+        stSign.position.set(-34, 12.8, -17.8);
+        this.scene.add(stSign);
+
+        // 桜川中央交番（中央交差点北東角）
+        const koban = new THREE.Mesh(
+          new THREE.BoxGeometry(9.5, 4.2, 7.5),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 })
+        );
+        koban.position.set(18, 2.1, -17);
+        koban.castShadow = true;
+        koban.receiveShadow = true;
+        this.scene.add(koban);
+        this.addBoxCollider(18, -17, 9.5, 7.5, 0, 4.5, '桜川中央交番');
+
+        // コンビニ（サクラマート）
+        const conv = new THREE.Mesh(
+          new THREE.BoxGeometry(15, 4.4, 11),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
+        );
+        conv.position.set(24, 2.2, 22);
+        conv.castShadow = true;
+        conv.receiveShadow = true;
+        this.scene.add(conv);
+        this.addBoxCollider(24, 22, 15, 11, 0, 4.8, 'コンビニ');
+
+        // 桜川総合病院（南東）
+        const hosp = new THREE.Mesh(
+          new THREE.BoxGeometry(32, 16, 22),
+          new THREE.MeshStandardMaterial({ map: hospTex, roughness: 0.5 })
+        );
+        hosp.position.set(52, 8, 86);
+        hosp.castShadow = true;
+        hosp.receiveShadow = true;
+        this.scene.add(hosp);
+        this.addBoxCollider(52, 86, 32, 22, 0, 17, '桜川総合病院');
+
+        // 市街地ビル群（当たり判定付き）
+        const blocks = [
+          { x: -36, z: 26, w: 22, h: 14, d: 18 },
+          { x: -36, z: 66, w: 24, h: 18, d: 20 },
+          { x: 56, z: -32, w: 26, h: 16, d: 22 },
+          { x: 56, z: 24, w: 22, h: 12, d: 18 }
+        ];
+        blocks.forEach(b => {
+          const m = new THREE.Mesh(
+            new THREE.BoxGeometry(b.w, b.h, b.d),
+            new THREE.MeshStandardMaterial({ map: bldgTex, roughness: 0.58 })
+          );
+          m.position.set(b.x, b.h * 0.5, b.z);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          this.scene.add(m);
+          this.addBoxCollider(b.x, b.z, b.w, b.d, 0, b.h + 1, '市街地ビル');
+        });
+
+        // 業務インタラクトポイント
+        this.interactables.push({
+          pos: new THREE.Vector3(-34, 1.5, -16.5),
+          radius: 5.5,
+          label: '桜川警察署 受付・勤務日誌を確認する',
+          action: () => ({
+            speaker: '桜川警察署 当直指令室',
+            body: '地域警らおよび高速道路・桜川IC・桜川SA周辺の警戒を実施中。不審車両や交通トラブルを確認したら無線報告を行ってください。'
+          })
+        });
+
+        this.interactables.push({
+          pos: new THREE.Vector3(18, 1.5, -12.2),
+          radius: 4.5,
+          label: '桜川中央交番 管内連絡を確認する',
+          action: () => ({
+            speaker: '桜川中央交番 勤務員',
+            body: '現在の管内は概ね平穏です。中央交差点およびカーブ区間の見通しが悪い箇所での安全確認を徹底してください。'
+          })
+        });
+      }
+
+      addTrafficSignal(x, z, rotY) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+        group.rotation.y = rotY;
+
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.13, 5.2, 12),
+          new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.6, roughness: 0.35 })
+        );
+        pole.position.y = 2.6;
+        pole.castShadow = true;
+        group.add(pole);
+
+        const arm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.07, 0.08, 3.2, 10),
+          new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.6, roughness: 0.35 })
+        );
+        arm.rotation.z = Math.PI * 0.5;
+        arm.position.set(-1.5, 4.8, 0);
+        group.add(arm);
+
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(1.05, 0.34, 0.32),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+        );
+        box.position.set(-2.6, 4.75, 0);
+        group.add(box);
+
+        const greenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.5 });
+        const yellowMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.1 });
+        const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.1 });
+
+        const gLamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), greenMat);
+        gLamp.position.set(-2.92, 4.75, 0.17);
+        const yLamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), yellowMat);
+        yLamp.position.set(-2.6, 4.75, 0.17);
+        const rLamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), redMat);
+        rLamp.position.set(-2.28, 4.75, 0.17);
+
+        group.add(gLamp, yLamp, rLamp);
+        this.scene.add(group);
+        this.trafficLights.push({ greenMat, yellowMat, redMat });
+      }
+
+      addStreetLamp(x, z) {
+        const lamp = new THREE.Group();
+        lamp.position.set(x, 0, z);
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.11, 5.6, 10),
+          new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 })
+        );
+        pole.position.y = 2.8;
+        pole.castShadow = true;
+        lamp.add(pole);
+
+        const bulbMat = new THREE.MeshStandardMaterial({
+          color: 0xfffbeb,
+          emissive: 0xffd17c,
+          emissiveIntensity: 0.2
+        });
+        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.22), bulbMat);
+        bulb.position.set(x < 0 ? 0.35 : -0.35, 5.55, 0);
+        lamp.add(bulb);
+
+        this.scene.add(lamp);
+        this.streetLamps.push(bulbMat);
+      }
+
+      buildSceneryAndMountains() {
+        // 遠景の山並み（明るい色合いで黒潰れ防止）
+        const mtnMat = new THREE.MeshStandardMaterial({ color: 0x4c7a5b, roughness: 0.9 });
+        const mtnCoords = [
+          { x: -240, z: -320, r: 120, h: 78 },
+          { x: -70, z: -340, r: 135, h: 92 },
+          { x: 110, z: -330, r: 125, h: 84 },
+          { x: 290, z: -290, r: 130, h: 74 },
+          { x: -320, z: -80, r: 125, h: 70 },
+          { x: -310, z: 140, r: 130, h: 68 }
+        ];
+        mtnCoords.forEach(m => {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(m.r, m.h, 20), mtnMat);
+          cone.position.set(m.x, m.h * 0.48, m.z);
+          this.scene.add(cone);
+        });
+
+        // 街路樹・公園樹木
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.85 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7d38, roughness: 0.75 });
+        const treeSpots = [
+          [-16, 12], [-16, -8], [14, 12], [-58, 12], [-58, 48],
+          [36, 48], [36, -12], [-88, 110], [28, 130]
+        ];
+        treeSpots.forEach(([tx, tz]) => {
+          const g = new THREE.Group();
+          g.position.set(tx, 0, tz);
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.8, 8), trunkMat);
+          trunk.position.y = 0.9;
+          trunk.castShadow = true;
+          const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.55, 1), leafMat);
+          crown.position.y = 2.8;
+          crown.castShadow = true;
+          g.add(trunk, crown);
+          this.scene.add(g);
+        });
+      }
+
+      update(simMinutes, elapsedSec, isNight) {
+        // 信号サイクル（30秒周期）
+        const cycle = (elapsedSec % 30) / 30;
+        this.trafficLights.forEach(tl => {
+          if (cycle < 0.55) {
+            tl.greenMat.emissiveIntensity = 1.6;
+            tl.yellowMat.emissiveIntensity = 0.08;
+            tl.redMat.emissiveIntensity = 0.08;
+          } else if (cycle < 0.68) {
+            tl.greenMat.emissiveIntensity = 0.08;
+            tl.yellowMat.emissiveIntensity = 1.6;
+            tl.redMat.emissiveIntensity = 0.08;
+          } else {
+            tl.greenMat.emissiveIntensity = 0.08;
+            tl.yellowMat.emissiveIntensity = 0.08;
+            tl.redMat.emissiveIntensity = 1.6;
+          }
+        });
+
+        const lampInt = isNight ? 2.2 : 0.15;
+        this.streetLamps.forEach(mat => {
+          mat.emissiveIntensity = lampInt;
+        });
+      }
+
+      getAreaName(x, z) {
+        if (z < -185) return '桜川自動車道（高速道路）';
+        if (x < -110 && z < -115) return '桜川サービスエリア（SA）';
+        if (Math.abs(x - 22) < 42 && z < -115 && z >= -185) return '桜川インターチェンジ（IC）';
+        if (x > 165) return '桜川河川敷・桜川大橋';
+        if (x < -45 && z > -90) return '桜川山麓カーブ道路';
+        if (x > 30 && z > 55) return '桜川総合病院周辺';
+        return '桜川中央市街';
+      }
+    }
+
+    // =========================================================================
+    // 8. プレイヤー・210系クラウン警ら車・NPC・一般車両
+    // =========================================================================
+    class PatcarController {
+      constructor(scene, assets, world, sirenAudio, onRadio) {
+        this.scene = scene;
+        this.assets = assets;
+        this.world = world;
+        this.sirenAudio = sirenAudio;
+        this.onRadio = onRadio;
+
+        this.pos = new THREE.Vector3(6, 0, -6);
+        this.yaw = Math.PI; // 南向きスタート（正面がカメラ側に見えやすい配置）
+        this.speed = 0;
+        this.steerAngle = 0;
+        this.wheelSpin = 0;
+
+        this.headLightOn = true;
+        this.patLightOn = true;
+        this.sirenOn = false;
+        this.interiorView = false;
+        this.customModelGroup = null;
+
+        this.model = createCrownPatcarModel(assets, '桜川県警');
+        this.scene.add(this.model.root);
+
+        // ヘッドライトスポット/ポイント光
+        this.headSpotL = new THREE.SpotLight(0xeef6ff, 0, 55, Math.PI * 0.24, 0.5, 1.2);
+        this.headSpotL.position.set(0.72, 0.85, 2.3);
+        this.headSpotL.target.position.set(0.72, 0.1, 18);
+        this.model.root.add(this.headSpotL, this.headSpotL.target);
+
+        this.headSpotR = new THREE.SpotLight(0xeef6ff, 0, 55, Math.PI * 0.24, 0.5, 1.2);
+        this.headSpotR.position.set(-0.72, 0.85, 2.3);
+        this.headSpotR.target.position.set(-0.72, 0.1, 18);
+        this.model.root.add(this.headSpotR, this.headSpotR.target);
+
+        // 赤色警光灯フラッシュライト
+        this.patFlashLight = new THREE.PointLight(0xff1e1e, 0, 22);
+        this.patFlashLight.position.set(0, 2.0, -0.15);
+        this.model.root.add(this.patFlashLight);
+
+        this.syncTransform();
+      }
+
+      replaceExternalModel(glbScene) {
+        if (this.customModelGroup) {
+          this.model.root.remove(this.customModelGroup);
+        }
+        this.model.cabinGroup.visible = false;
+        glbScene.scale.setScalar(1.0);
+        glbScene.traverse(obj => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+          }
+        });
+        this.customModelGroup = glbScene;
+        this.model.root.add(this.customModelGroup);
+      }
+
+      resetDefaultModel() {
+        if (this.customModelGroup) {
+          this.model.root.remove(this.customModelGroup);
+          this.customModelGroup = null;
+        }
+        this.model.cabinGroup.visible = true;
+      }
+
+      toggleHeadlight() {
+        this.headLightOn = !this.headLightOn;
+        this.onRadio(`ヘッドライトを${this.headLightOn ? '点灯' : '消灯'}しました。`);
+      }
+
+      togglePatLight() {
+        this.patLightOn = !this.patLightOn;
+        if (!this.patLightOn && this.sirenOn) {
+          this.setSiren(false);
+        }
+        this.onRadio(`赤色警光灯を${this.patLightOn ? '作動' : '停止'}しました。`, this.patLightOn ? 'warn' : 'info');
+      }
+
+      setSiren(on) {
+        if (on && !this.patLightOn) {
+          this.patLightOn = true;
+        }
+        this.sirenOn = on;
+        this.sirenAudio.setSiren(on);
+        this.onRadio(`緊急サイレンを${on ? '吹鳴開始' : '停止'}しました。`, on ? 'alert' : 'info');
+      }
+
+      toggleSiren() {
+        this.setSiren(!this.sirenOn);
+      }
+
+      syncTransform() {
+        this.model.root.position.copy(this.pos);
+        this.model.root.rotation.y = this.yaw;
+      }
+
+      update(dt, input, isNight, elapsedSec, otherVehicles = [], npcs = []) {
+        // 運転入力（プレイヤー乗車時）
+        let throttle = 0;
+        let steerInput = 0;
+        if (input.occupied) {
+          if (input.forward) throttle += 1;
+          if (input.backward) throttle -= 1;
+          if (input.left) steerInput += 1;
+          if (input.right) steerInput -= 1;
+        }
+
+        const accelForce = throttle > 0 ? 22.0 : throttle < 0 ? 18.0 : 0;
+        if (throttle !== 0) {
+          this.speed += throttle * accelForce * dt;
+        } else {
+          // 転がり抵抗・エンジンブレーキ
+          const drag = Math.abs(this.speed) > 0.1 ? -Math.sign(this.speed) * 9.5 * dt : -this.speed;
+          if (Math.abs(drag) > Math.abs(this.speed)) this.speed = 0;
+          else this.speed += drag;
+        }
+
+        const maxFwd = 46.0; // 約165km/h
+        const maxRev = -12.0;
+        this.speed = THREE.MathUtils.clamp(this.speed, maxRev, maxFwd);
+
+        const targetSteer = steerInput * 0.48;
+        this.steerAngle = THREE.MathUtils.lerp(this.steerAngle, targetSteer, Math.min(1, dt * 10));
+
+        if (Math.abs(this.speed) > 0.05) {
+          const turnFactor = (this.speed / 12.0) * (this.speed >= 0 ? 1 : -1);
+          this.yaw += this.steerAngle * THREE.MathUtils.clamp(turnFactor, -1.35, 1.35) * dt * 2.4;
+        }
+
+        // 前進方向（ローカル +Z が車両前方）
+        const fwdX = Math.sin(this.yaw);
+        const fwdZ = Math.cos(this.yaw);
+        const nextX = this.pos.x + fwdX * this.speed * dt;
+        const nextZ = this.pos.z + fwdZ * this.speed * dt;
+
+        // 建物・障害物当たり判定（スライド＆減速）
+        let hitSomething = false;
+        let resolvedX = nextX;
+        let resolvedZ = nextZ;
+        const carRadius = 1.45;
+
+        for (const c of this.world.colliders) {
+          const closestX = THREE.MathUtils.clamp(resolvedX, c.minX, c.maxX);
+          const closestZ = THREE.MathUtils.clamp(resolvedZ, c.minZ, c.maxZ);
+          const dx = resolvedX - closestX;
+          const dz = resolvedZ - closestZ;
+          const distSq = dx * dx + dz * dz;
+          if (distSq < carRadius * carRadius) {
+            const dist = Math.sqrt(distSq) || 0.001;
+            const push = carRadius - dist;
+            resolvedX += (dx / dist) * push;
+            resolvedZ += (dz / dist) * push;
+            hitSomething = true;
+          }
+        }
+
+        // 一般車両との当たり判定
+        for (const v of otherVehicles) {
+          const dx = resolvedX - v.pos.x;
+          const dz = resolvedZ - v.pos.z;
+          const dist = Math.hypot(dx, dz);
+          const minDist = 3.4;
+          if (dist < minDist && dist > 0.0001) {
+            const push = minDist - dist;
+            resolvedX += (dx / dist) * push;
+            resolvedZ += (dz / dist) * push;
+            hitSomething = true;
+          }
+        }
+
+        // 市民NPCとの当たり判定（接触時に減速・警告）
+        for (const npc of npcs) {
+          const dx = resolvedX - npc.pos.x;
+          const dz = resolvedZ - npc.pos.z;
+          const dist = Math.hypot(dx, dz);
+          const minDist = 1.75;
+          if (dist < minDist && dist > 0.0001) {
+            const push = minDist - dist;
+            resolvedX += (dx / dist) * push;
+            resolvedZ += (dz / dist) * push;
+            hitSomething = true;
+          }
+        }
+
+        if (hitSomething) {
+          if (Math.abs(this.speed) > 5) {
+            this.onRadio('【接触注意】車両周辺で接触を検知しました！安全運転を徹底してください。', 'alert');
+          }
+          this.speed *= -0.25;
+        }
+
+        this.pos.x = THREE.MathUtils.clamp(resolvedX, -320, 320);
+        this.pos.z = THREE.MathUtils.clamp(resolvedZ, -320, 320);
+        this.pos.y = 0;
+
+        // ホイール回転・操舵・ハンドル連動
+        this.wheelSpin += (this.speed * dt) / 0.37;
+        this.model.wheels.forEach(w => {
+          if (w.front) w.steerPivot.rotation.y = this.steerAngle;
+          w.spinPivot.rotation.x = this.wheelSpin;
+        });
+        this.model.steeringWheel.rotation.z = -this.steerAngle * 1.4;
+
+        // ヘッドライト・赤色灯演出
+        const lightActive = this.headLightOn || (isNight && input.occupied);
+        this.headSpotL.intensity = lightActive ? 4.2 : 0;
+        this.headSpotR.intensity = lightActive ? 4.2 : 0;
+        this.model.headLightMat.emissiveIntensity = lightActive ? 1.6 : 0.25;
+
+        if (this.patLightOn) {
+          const flashWave = Math.sin(elapsedSec * (this.sirenOn ? 24 : 14));
+          const intensity = flashWave > 0 ? 2.4 : 0.6;
+          this.model.redLensMat.emissiveIntensity = intensity;
+          this.patFlashLight.intensity = flashWave > 0 ? 3.5 : 0.4;
+        } else {
+          this.model.redLensMat.emissiveIntensity = 0.25;
+          this.patFlashLight.intensity = 0;
+        }
+
+        this.syncTransform();
+      }
+    }
+
+    class TrafficAndNpcManager {
+      constructor(scene, assets, world, onRadio) {
+        this.scene = scene;
+        this.assets = assets;
+        this.world = world;
+        this.onRadio = onRadio;
+        this.vehicles = [];
+        this.npcs = [];
+
+        this.spawnTrafficVehicles();
+        this.spawnNpcs();
+      }
+
+      spawnTrafficVehicles() {
+        const colors = [0x3b82f6, 0xe2e8f0, 0x64748b, 0xef4444, 0x10b981, 0xf59e0b];
+        this.world.roadPaths.forEach((path, pIdx) => {
+          for (let k = 0; k < 4; k++) {
+            const idx = Math.floor(((k + 0.5) / 4) * path.length) % path.length;
+            const pt = path[idx];
+            const col = colors[(pIdx * 4 + k) % colors.length];
+            const g = new THREE.Group();
+
+            const body = new THREE.Mesh(
+              new THREE.BoxGeometry(1.76, 0.56, 4.3),
+              new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, metalness: 0.25 })
+            );
+            body.position.y = 0.68;
+            body.castShadow = true;
+            g.add(body);
+
+            const cabin = new THREE.Mesh(
+              new THREE.BoxGeometry(1.42, 0.46, 2.0),
+              new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.15, metalness: 0.2 })
+            );
+            cabin.position.set(0, 1.16, -0.15);
+            cabin.castShadow = true;
+            g.add(cabin);
+
+            const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.85 });
+            [[-0.88, 0.34, 1.32], [0.88, 0.34, 1.32], [-0.88, 0.34, -1.32], [0.88, 0.34, -1.32]].forEach(([wx, wy, wz]) => {
+              const w = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 16), wheelMat);
+              w.rotation.z = Math.PI * 0.5;
+              w.position.set(wx, wy, wz);
+              g.add(w);
+            });
+
+            g.position.copy(pt);
+            this.scene.add(g);
+            this.vehicles.push({
+              mesh: g,
+              pos: g.position,
+              path,
+              pathIndex: idx,
+              speed: 11 + (k % 3) * 2.5
+            });
+          }
+        });
+      }
+
+      spawnNpcs() {
+        const configs = [
+          { name: '佐藤 健太（通行人）', msg: 'お巡りさん、桜川インターチェンジやサービスエリアへは北側ルートですね。', shirt: 0x2563eb, police: false },
+          { name: '鈴木 花子（市民）', msg: '最近このカーブ付近は交通量が増えているので、パトロール助かります！', shirt: 0xdb2777, police: false },
+          { name: '高橋 誠（地域警官）', msg: '地域警らお疲れ様です。パトカーへの乗車・運転（Eキー）や車内視点（Cキー）も確認できます。', shirt: 0x1e3a8a, police: true },
+          { name: '田中 美咲（買い物客）', msg: '桜川サービスエリアの売店にも寄ってみようと思っています。', shirt: 0x059669, police: false },
+          { name: '伊藤 隆（ドライバー）', msg: '信号が変わるのを待っています。今日も安全運転でいきます。', shirt: 0xd97706, police: false },
+          { name: '渡辺 優子（住民）', msg: '夕方や夜はヘッドライトと街灯が映えて街の雰囲気が変わりますね。', shirt: 0x7c3aed, police: false }
+        ];
+
+        const baseSpots = [
+          new THREE.Vector3(-11, 0, -6),
+          new THREE.Vector3(12, 0, 8),
+          new THREE.Vector3(-22, 0, -14),
+          new THREE.Vector3(16, 0, 16),
+          new THREE.Vector3(-12, 0, 42),
+          new THREE.Vector3(12, 0, -45)
+        ];
+
+        configs.forEach((cfg, i) => {
+          const rig = createHumanRig(cfg.shirt, 0x1e293b, 0xf2c6a0, cfg.police);
+          const home = baseSpots[i % baseSpots.length].clone();
+          rig.root.position.copy(home);
+          this.scene.add(rig.root);
+
+          this.npcs.push({
+            rig,
+            pos: rig.root.position,
+            home,
+            target: home.clone(),
+            phase: i * 1.3,
+            waitTimer: 1.5,
+            name: cfg.name,
+            msg: cfg.msg
+          });
+        });
+      }
+
+      update(dt, elapsedSec, patcarPos, patcarSirenOn) {
+        // 一般車両のルート追従（サイレン接近時は路肩回避・減速）
+        for (const v of this.vehicles) {
+          const nextIdx = (v.pathIndex + 1) % v.path.length;
+          const targetPt = v.path[nextIdx];
+          const dx = targetPt.x - v.pos.x;
+          const dz = targetPt.z - v.pos.z;
+          const dist = Math.hypot(dx, dz);
+
+          let spd = v.speed;
+          if (patcarSirenOn && v.pos.distanceTo(patcarPos) < 24) {
+            spd *= 0.35;
+          }
+
+          if (dist < 1.2) {
+            v.pathIndex = nextIdx;
+          } else {
+            const step = Math.min(dist, spd * dt);
+            v.pos.x += (dx / dist) * step;
+            v.pos.z += (dz / dist) * step;
+            v.mesh.rotation.y = Math.atan2(dx, dz);
+          }
+        }
+
+        // 市民NPCの関節歩行＆待機
+        for (const npc of this.npcs) {
+          const dx = npc.target.x - npc.pos.x;
+          const dz = npc.target.z - npc.pos.z;
+          const dist = Math.hypot(dx, dz);
+
+          if (dist < 0.35) {
+            npc.waitTimer -= dt;
+            npc.rig.animateWalk(npc.phase, 0);
+            if (npc.waitTimer <= 0) {
+              npc.waitTimer = 1.8 + Math.random() * 2.5;
+              const ang = Math.random() * Math.PI * 2;
+              const rad = 2.5 + Math.random() * 6.0;
+              npc.target.set(
+                THREE.MathUtils.clamp(npc.home.x + Math.cos(ang) * rad, -280, 280),
+                0,
+                THREE.MathUtils.clamp(npc.home.z + Math.sin(ang) * rad, -280, 280)
+              );
+            }
+          } else {
+            const walkSpd = 2.1;
+            const step = Math.min(dist, walkSpd * dt);
+            npc.pos.x += (dx / dist) * step;
+            npc.pos.z += (dz / dist) * step;
+            npc.rig.root.rotation.y = Math.atan2(dx, dz);
+            npc.phase += dt * 9.5;
+            npc.rig.animateWalk(npc.phase, 1.0);
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. メインゲームコントローラ (main.js + player.js + camera.js + ui.js)
+    // =========================================================================
+    class PoliceSimulatorGame {
+      constructor() {
+        this.canvas = document.getElementById('game-canvas');
+        this.renderer = new THREE.WebGLRenderer({
+          canvas: this.canvas,
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.08;
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+        this.scene = new THREE.Scene();
+        // カメラ near=0.25 にして視界遮蔽・クリッピング黒抜けを防止
+        this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 1400);
+
+        this.settings = new SettingsManager();
+        this.assets = new AssetFactory();
+        this.sirenAudio = new SirenAudio();
+        this.sky = new SkyAndLighting(this.scene, this.renderer);
+        this.world = new SakuragawaWorld(this.scene, this.assets);
+
+        this.radioItems = [];
+        this.pushRadio('桜川市オープンワールド勤務を開始しました。');
+
+        this.patcar = new PatcarController(
+          this.scene,
+          this.assets,
+          this.world,
+          this.sirenAudio,
+          (msg, type) => this.pushRadio(msg, type)
+        );
+        this.trafficNpc = new TrafficAndNpcManager(
+          this.scene,
+          this.assets,
+          this.world,
+          (msg, type) => this.pushRadio(msg, type)
+        );
+
+        // プレイヤー状態（一人称時は自分の頭部メッシュを非表示にして視界を遮らない）
+        this.player = {
+          pos: new THREE.Vector3(3.2, 0, -4.5),
+          yaw: Math.PI,
+          pitch: -0.05,
+          occupiedVehicle: false,
+          radius: 0.45,
+          eyeHeight: 1.68
+        };
+
+        this.input = {
+          forward: false,
+          backward: false,
+          left: false,
+          right: false,
+          sprint: false,
+          stickX: 0,
+          stickY: 0
+        };
+
+        this.menuOpen = true;
+        this.dialogOpen = false;
+        this.loadedExternalObject = null;
+        this.lastFrameTime = performance.now();
+        this.elapsedSec = 0;
+        this.fpsAccum = 0;
+        this.fpsFrames = 0;
+
+        this.detectTouchMode();
+        this.bindEvents();
+        this.applySettingsToRenderer();
+        this.loop();
+      }
+
+      detectTouchMode() {
+        const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+        if (this.settings.state.inputMode === 'touch' || (this.settings.state.inputMode === 'auto' && isTouch)) {
+          document.body.classList.add('touch-active');
+        } else {
+          document.body.classList.remove('touch-active');
+        }
+      }
+
+      pushRadio(text, type = 'info') {
+        this.radioItems.unshift({ text, type });
+        if (this.radioItems.length > 3) this.radioItems.pop();
+        const feed = document.getElementById('radio-feed');
+        feed.innerHTML = this.radioItems
+          .map(item => `<div class="radio-msg ${item.type}">${item.text}</div>`)
+          .join('');
+      }
+
+      resolvePlayerCollision(nx, nz) {
+        let x = nx;
+        let z = nz;
+        const r = this.player.radius;
+        for (const c of this.world.colliders) {
+          const cx = THREE.MathUtils.clamp(x, c.minX, c.maxX);
+          const cz = THREE.MathUtils.clamp(z, c.minZ, c.maxZ);
+          const dx = x - cx;
+          const dz = z - cz;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < r * r) {
+            const d = Math.sqrt(d2) || 0.001;
+            x += (dx / d) * (r - d);
+            z += (dz / d) * (r - d);
+          }
+        }
+        return {
+          x: THREE.MathUtils.clamp(x, -315, 315),
+          z: THREE.MathUtils.clamp(z, -315, 315)
+        };
+      }
+
+      handleInteract() {
+        if (this.dialogOpen) {
+          this.closeDialog();
+          return;
+        }
+
+        // 乗車中なら降車
+        if (this.player.occupiedVehicle) {
+          this.player.occupiedVehicle = false;
+          this.sirenAudio.setSiren(false);
+          this.patcar.sirenOn = false;
+          const exitOffset = new THREE.Vector3(-2.3, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.patcar.yaw);
+          const resolved = this.resolvePlayerCollision(this.patcar.pos.x + exitOffset.x, this.patcar.pos.z + exitOffset.z);
+          this.player.pos.set(resolved.x, 0, resolved.z);
+          this.player.yaw = this.patcar.yaw;
+          document.getElementById('vehicle-telemetry').style.display = 'none';
+          document.getElementById('duty-display').textContent = '地域警ら勤務';
+          this.pushRadio('210系クラウン警ら車から降車しました。');
+          return;
+        }
+
+        // パトカー近接なら乗車
+        if (this.player.pos.distanceTo(this.patcar.pos) < 4.2) {
+          this.player.occupiedVehicle = true;
+          document.getElementById('vehicle-telemetry').style.display = 'flex';
+          document.getElementById('duty-display').textContent = 'パトカー警ら中';
+          this.pushRadio('210系クラウン警ら車に乗車しました。WASDで運転、Cで車内/外視点切替。');
+          return;
+        }
+
+        // NPC近接なら会話
+        for (const npc of this.trafficNpc.npcs) {
+          if (this.player.pos.distanceTo(npc.pos) < 3.2) {
+            this.openDialog(npc.name, npc.msg);
+            return;
+          }
+        }
+
+        // 施設インタラクト
+        for (const item of this.world.interactables) {
+          if (this.player.pos.distanceTo(item.pos) < item.radius) {
+            const res = item.action();
+            this.openDialog(res.speaker, res.body);
+            return;
+          }
+        }
+      }
+
+      openDialog(speaker, body) {
+        this.dialogOpen = true;
+        if (document.pointerLockElement === this.canvas) {
+          document.exitPointerLock();
+        }
+        document.getElementById('dialog-speaker').textContent = speaker;
+        document.getElementById('dialog-body').textContent = body;
+        document.getElementById('dialog-modal').style.display = 'block';
+      }
+
+      closeDialog() {
+        this.dialogOpen = false;
+        document.getElementById('dialog-modal').style.display = 'none';
+        if (!this.menuOpen && !document.body.classList.contains('touch-active')) {
+          this.canvas.requestPointerLock?.();
+        }
+      }
+
+      setMenuOpen(open) {
+        this.menuOpen = open;
+        document.getElementById('menu-overlay').style.display = open ? 'flex' : 'none';
+        if (open && document.pointerLockElement === this.canvas) {
+          document.exitPointerLock();
+        } else if (!open && !this.dialogOpen && !document.body.classList.contains('touch-active')) {
+          this.canvas.requestPointerLock?.();
+        }
+      }
+
+      applySettingsToRenderer() {
+        this.sky.applyQuality(this.settings.state.quality, this.settings.state.drawDistance);
+        this.detectTouchMode();
+      }
+
+      bindEvents() {
+        window.addEventListener('resize', () => {
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // キーボード操作
+        window.addEventListener('keydown', (e) => {
+          if (e.code === 'Escape') {
+            if (this.dialogOpen) this.closeDialog();
+            else this.setMenuOpen(!this.menuOpen);
+            return;
+          }
+          if (this.menuOpen) return;
+
+          if (this.dialogOpen && (e.code === 'KeyE' || e.code === 'Enter')) {
+            e.preventDefault();
+            this.closeDialog();
+            return;
+          }
+
+          switch (e.code) {
+            case 'KeyW': case 'ArrowUp': this.input.forward = true; break;
+            case 'KeyS': case 'ArrowDown': this.input.backward = true; break;
+            case 'KeyA': case 'ArrowLeft': this.input.left = true; break;
+            case 'KeyD': case 'ArrowRight': this.input.right = true; break;
+            case 'ShiftLeft': case 'ShiftRight': this.input.sprint = true; break;
+            case 'KeyE': e.preventDefault(); this.handleInteract(); break;
+            case 'KeyC':
+              if (this.player.occupiedVehicle) {
+                this.patcar.interiorView = !this.patcar.interiorView;
+                this.pushRadio(this.patcar.interiorView ? '車内運転席視点に切り替えました。' : '後方追従視点に切り替えました。');
+              }
+              break;
+            case 'KeyJ': this.patcar.togglePatLight(); break;
+            case 'KeyK': this.patcar.toggleSiren(); break;
+            case 'KeyL': this.patcar.toggleHeadlight(); break;
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          switch (e.code) {
+            case 'KeyW': case 'ArrowUp': this.input.forward = false; break;
+            case 'KeyS': case 'ArrowDown': this.input.backward = false; break;
+            case 'KeyA': case 'ArrowLeft': this.input.left = false; break;
+            case 'KeyD': case 'ArrowRight': this.input.right = false; break;
+            case 'ShiftLeft': case 'ShiftRight': this.input.sprint = false; break;
+          }
+        });
+
+        // PCマウス視点操作
+        this.canvas.addEventListener('click', () => {
+          if (!this.menuOpen && !this.dialogOpen && !document.body.classList.contains('touch-active')) {
+            this.canvas.requestPointerLock?.();
+          }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (this.menuOpen || this.dialogOpen) return;
+          if (document.pointerLockElement === this.canvas) {
+            const sens = 0.0022;
+            this.player.yaw -= e.movementX * sens;
+            this.player.pitch = THREE.MathUtils.clamp(this.player.pitch - e.movementY * sens, -1.35, 1.35);
+          }
+        });
+
+        // iPad / タッチ操作
+        const stickZone = document.getElementById('stick-zone');
+        const stickKnob = document.getElementById('stick-knob');
+        let stickId = null;
+        const maxR = 44;
+
+        stickZone.addEventListener('touchstart', (e) => {
+          const t = e.changedTouches[0];
+          stickId = t.identifier;
+        }, { passive: true });
+
+        stickZone.addEventListener('touchmove', (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === stickId) {
+              const rect = stickZone.getBoundingClientRect();
+              const cx = rect.left + rect.width * 0.5;
+              const cy = rect.top + rect.height * 0.5;
+              let dx = t.clientX - cx;
+              let dy = t.clientY - cy;
+              const dist = Math.hypot(dx, dy);
+              if (dist > maxR) {
+                dx = (dx / dist) * maxR;
+                dy = (dy / dist) * maxR;
+              }
+              stickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+              this.input.stickX = dx / maxR;
+              this.input.stickY = -dy / maxR;
+            }
+          }
+        }, { passive: true });
+
+        const resetStick = (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === stickId) {
+              stickId = null;
+              stickKnob.style.transform = 'translate(0px, 0px)';
+              this.input.stickX = 0;
+              this.input.stickY = 0;
+            }
+          }
+        };
+        stickZone.addEventListener('touchend', resetStick);
+        stickZone.addEventListener('touchcancel', resetStick);
+
+        const lookZone = document.getElementById('look-zone');
+        let lookId = null;
+        let prevLX = 0;
+        let prevLY = 0;
+        lookZone.addEventListener('touchstart', (e) => {
+          const t = e.changedTouches[0];
+          lookId = t.identifier;
+          prevLX = t.clientX;
+          prevLY = t.clientY;
+        }, { passive: true });
+
+        lookZone.addEventListener('touchmove', (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === lookId) {
+              const dx = t.clientX - prevLX;
+              const dy = t.clientY - prevLY;
+              prevLX = t.clientX;
+              prevLY = t.clientY;
+              this.player.yaw -= dx * 0.0055;
+              this.player.pitch = THREE.MathUtils.clamp(this.player.pitch - dy * 0.0055, -1.35, 1.35);
+            }
+          }
+        }, { passive: true });
+
+        lookZone.addEventListener('touchend', (e) => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === lookId) lookId = null;
+          }
+        });
+
+        document.getElementById('t-interact').addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          if (!this.menuOpen) this.handleInteract();
+        });
+        const sprintBtn = document.getElementById('t-sprint');
+        sprintBtn.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          this.input.sprint = true;
+          sprintBtn.classList.add('active');
+        });
+        sprintBtn.addEventListener('touchend', () => {
+          this.input.sprint = false;
+          sprintBtn.classList.remove('active');
+        });
+        document.getElementById('t-cam').addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          if (this.player.occupiedVehicle) {
+            this.patcar.interiorView = !this.patcar.interiorView;
+            this.pushRadio(this.patcar.interiorView ? '車内運転席視点に切替' : '後方追従視点に切替');
+          }
+        });
+        document.getElementById('t-siren').addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          this.patcar.toggleSiren();
+        });
+
+        // HUD＆メニューボタン
+        document.getElementById('open-menu-btn').addEventListener('click', () => this.setMenuOpen(true));
+        document.getElementById('resume-btn').addEventListener('click', () => this.setMenuOpen(false));
+        document.getElementById('dialog-close').addEventListener('click', () => this.closeDialog());
+
+        document.getElementById('quick-day').addEventListener('click', () => {
+          this.settings.update({ simMinutes: 12 * 60 });
+          this.pushRadio('時刻を昼（12:00）に設定しました。');
+        });
+        document.getElementById('quick-dusk').addEventListener('click', () => {
+          this.settings.update({ simMinutes: 17 * 60 + 20 });
+          this.pushRadio('時刻を夕方（17:20）に設定しました。');
+        });
+        document.getElementById('quick-night').addEventListener('click', () => {
+          this.settings.update({ simMinutes: 21 * 60 + 30 });
+          this.pushRadio('時刻を夜（21:30）に設定しました。');
+        });
+
+        // タブ切替
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(btn.dataset.tab).classList.add('active');
+          });
+        });
+
+        // 設定変更
+        document.getElementById('quality-preset').addEventListener('change', (e) => {
+          this.settings.update({ quality: e.target.value });
+          this.applySettingsToRenderer();
+        });
+        const distSlider = document.getElementById('draw-distance');
+        distSlider.addEventListener('input', (e) => {
+          const val = Number(e.target.value);
+          document.getElementById('draw-distance-val').textContent = `${val}m`;
+          this.settings.update({ drawDistance: val });
+          this.applySettingsToRenderer();
+        });
+        document.getElementById('time-scale').addEventListener('change', (e) => {
+          this.settings.update({ timeScale: Number(e.target.value) });
+        });
+        document.getElementById('input-mode').addEventListener('change', (e) => {
+          this.settings.update({ inputMode: e.target.value });
+          this.detectTouchMode();
+        });
+
+        // テレポート
+        const moveFocus = (x, z, msg) => {
+          if (this.player.occupiedVehicle) {
+            this.patcar.pos.set(x, 0, z);
+            this.patcar.speed = 0;
+            this.patcar.syncTransform();
+          } else {
+            this.player.pos.set(x, 0, z);
+          }
+          this.setMenuOpen(false);
+          this.pushRadio(msg);
+        };
+        document.getElementById('teleport-ic-btn').addEventListener('click', () => moveFocus(12, -125, '桜川インターチェンジ付近へ移動しました。'));
+        document.getElementById('teleport-sa-btn').addEventListener('click', () => moveFocus(-155, -148, '桜川サービスエリアへ移動しました。'));
+        document.getElementById('teleport-station-btn').addEventListener('click', () => moveFocus(-34, -14, '桜川警察署正面へ移動しました。'));
+
+        // GLB / glTF 読込
+        const fileInput = document.getElementById('glb-file-input');
+        const glbStatus = document.getElementById('glb-status');
+        fileInput.addEventListener('change', async () => {
+          const file = fileInput.files?.[0];
+          if (!file) return;
+          try {
+            const buf = await file.arrayBuffer();
+            this.loadedExternalObject = await this.assets.loadGLTF(buf);
+            glbStatus.textContent = `読み込み完了: ${file.name}`;
+          } catch (err) {
+            glbStatus.textContent = `読み込みエラー: ${err.message || err}`;
+          }
+        });
+
+        document.getElementById('spawn-glb-btn').addEventListener('click', () => {
+          if (!this.loadedExternalObject) {
+            glbStatus.textContent = '先に .glb / .gltf ファイルを選択してください。';
+            return;
+          }
+          const clone = this.loadedExternalObject.clone();
+          const fwd = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.player.yaw);
+          clone.position.copy(this.player.pos).addScaledVector(fwd, 5);
+          this.scene.add(clone);
+          this.setMenuOpen(false);
+          this.pushRadio('外部GLBモデルを前方に配置しました。');
+        });
+
+        document.getElementById('replace-patcar-btn').addEventListener('click', () => {
+          if (!this.loadedExternalObject) {
+            glbStatus.textContent = '先に .glb / .gltf ファイルを選択してください。';
+            return;
+          }
+          this.patcar.replaceExternalModel(this.loadedExternalObject.clone());
+          this.setMenuOpen(false);
+          this.pushRadio('210系クラウン警ら車モデルを外部GLBに差し替えました。');
+        });
+
+        document.getElementById('reset-patcar-btn').addEventListener('click', () => {
+          this.patcar.resetDefaultModel();
+          glbStatus.textContent = '内蔵210系クラウン警ら車モデルに戻しました。';
+          this.pushRadio('210系クラウン警ら車モデルを初期状態に戻しました。');
+        });
+
+        // セーブ・ロード
+        const saveKey = 'sakuragawa_police_sim_v3';
+        const saveStatus = document.getElementById('save-status');
+        document.getElementById('save-game-btn').addEventListener('click', () => {
+          const payload = {
+            px: this.player.pos.x,
+            pz: this.player.pos.z,
+            pyaw: this.player.yaw,
+            occupied: this.player.occupiedVehicle,
+            vx: this.patcar.pos.x,
+            vz: this.patcar.pos.z,
+            vyaw: this.patcar.yaw,
+            simMinutes: this.settings.state.simMinutes,
+            quality: this.settings.state.quality
+          };
+          localStorage.setItem(saveKey, JSON.stringify(payload));
+          saveStatus.textContent = '現在の状態を保存しました。';
+        });
+
+        document.getElementById('load-game-btn').addEventListener('click', () => {
+          const raw = localStorage.getItem(saveKey);
+          if (!raw) {
+            saveStatus.textContent = '保存データが見つかりません。';
+            return;
+          }
+          const data = JSON.parse(raw);
+          this.player.pos.set(data.px ?? 3.2, 0, data.pz ?? -4.5);
+          this.player.yaw = data.pyaw ?? Math.PI;
+          this.player.occupiedVehicle = Boolean(data.occupied);
+          this.patcar.pos.set(data.vx ?? 6, 0, data.vz ?? -6);
+          this.patcar.yaw = data.vyaw ?? Math.PI;
+          this.patcar.speed = 0;
+          this.patcar.syncTransform();
+          this.settings.update({
+            simMinutes: data.simMinutes ?? 615,
+            quality: data.quality ?? 'medium'
+          });
+          document.getElementById('quality-preset').value = this.settings.state.quality;
+          document.getElementById('vehicle-telemetry').style.display = this.player.occupiedVehicle ? 'flex' : 'none';
+          this.applySettingsToRenderer();
+          saveStatus.textContent = '保存データを復元しました。';
+        });
+
+        document.getElementById('reset-save-btn').addEventListener('click', () => {
+          localStorage.removeItem(saveKey);
+          saveStatus.textContent = '保存データを削除しました。';
+        });
+      }
+
+      updatePlayerMovement(dt) {
+        if (this.player.occupiedVehicle) {
+          this.player.pos.copy(this.patcar.pos);
+          return;
+        }
+
+        let moveX = this.input.stickX;
+        let moveZ = this.input.stickY;
+        if (this.input.forward) moveZ += 1;
+        if (this.input.backward) moveZ -= 1;
+        if (this.input.left) moveX -= 1;
+        if (this.input.right) moveX += 1;
+
+        const len = Math.hypot(moveX, moveZ);
+        if (len > 0) {
+          moveX /= Math.max(1, len);
+          moveZ /= Math.max(1, len);
+        }
+
+        const speed = this.input.sprint ? 11.5 : 5.6;
+        const forwardVec = new THREE.Vector3(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw));
+        const rightVec = new THREE.Vector3(Math.cos(this.player.yaw), 0, -Math.sin(this.player.yaw));
+
+        const wishX = forwardVec.x * moveZ + rightVec.x * moveX;
+        const wishZ = forwardVec.z * moveZ + rightVec.z * moveX;
+
+        const resolved = this.resolvePlayerCollision(
+          this.player.pos.x + wishX * speed * dt,
+          this.player.pos.z + wishZ * speed * dt
+        );
+        this.player.pos.x = resolved.x;
+        this.player.pos.z = resolved.z;
+      }
+
+      updateCamera() {
+        const euler = new THREE.Euler(this.player.pitch, this.player.yaw, 0, 'YXZ');
+
+        if (this.player.occupiedVehicle) {
+          if (this.patcar.interiorView) {
+            // 右ハンドル運転席目線（車体ルーフやピラーと干渉しない位置）
+            const seatOffset = new THREE.Vector3(-0.38, 1.32, 0.08).applyAxisAngle(
+              new THREE.Vector3(0, 1, 0),
+              this.patcar.yaw
+            );
+            this.camera.position.copy(this.patcar.pos).add(seatOffset);
+            const lookTarget = this.camera.position.clone().add(
+              new THREE.Vector3(
+                -Math.sin(this.patcar.yaw + this.player.pitch * 0.0),
+                Math.sin(this.player.pitch) * 0.45,
+                -Math.cos(this.patcar.yaw)
+              )
+            );
+            // 前方（+Z方向）を向くように yaw を調整
+            const fwdYaw = this.patcar.yaw + Math.PI;
+            this.camera.quaternion.setFromEuler(new THREE.Euler(this.player.pitch, fwdYaw, 0, 'YXZ'));
+          } else {
+            // 後方追従視点
+            const backDir = new THREE.Vector3(-Math.sin(this.patcar.yaw), 0, -Math.cos(this.patcar.yaw));
+            this.camera.position.set(
+              this.patcar.pos.x - backDir.x * 6.4,
+              this.patcar.pos.y + 2.55,
+              this.patcar.pos.z - backDir.z * 6.4
+            );
+            this.camera.lookAt(
+              this.patcar.pos.x + backDir.x * 5.0,
+              this.patcar.pos.y + 1.25,
+              this.patcar.pos.z + backDir.z * 5.0
+            );
+          }
+        } else {
+          // 一人称歩行視点
+          this.camera.position.set(this.player.pos.x, this.player.pos.y + this.player.eyeHeight, this.player.pos.z);
+          this.camera.quaternion.setFromEuler(euler);
+        }
+      }
+
+      updateInteractPrompt() {
+        const promptEl = document.getElementById('interact-prompt');
+        if (this.menuOpen || this.dialogOpen) {
+          promptEl.style.display = 'none';
+          return;
+        }
+        const keyHint = document.body.classList.contains('touch-active') ? '「乗降/操作」' : '[E]';
+
+        if (this.player.occupiedVehicle) {
+          promptEl.textContent = `${keyHint} 210系クラウンから降車`;
+          promptEl.style.display = 'block';
+          return;
+        }
+        if (this.player.pos.distanceTo(this.patcar.pos) < 4.2) {
+          promptEl.textContent = `${keyHint} 210系クラウン警ら車に乗車`;
+          promptEl.style.display = 'block';
+          return;
+        }
+        for (const npc of this.trafficNpc.npcs) {
+          if (this.player.pos.distanceTo(npc.pos) < 3.2) {
+            promptEl.textContent = `${keyHint} ${npc.name} と話す`;
+            promptEl.style.display = 'block';
+            return;
+          }
+        }
+        for (const item of this.world.interactables) {
+          if (this.player.pos.distanceTo(item.pos) < item.radius) {
+            promptEl.textContent = `${keyHint} ${item.label}`;
+            promptEl.style.display = 'block';
+            return;
+          }
+        }
+        promptEl.style.display = 'none';
+      }
+
+      updateHudAndMinimap(fps) {
+        const mins = Math.floor(this.settings.state.simMinutes) % 1440;
+        const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+        const mm = String(mins % 60).padStart(2, '0');
+        document.getElementById('clock-display').textContent = `${hh}:${mm}`;
+        document.getElementById('area-display').textContent = this.world.getAreaName(this.player.pos.x, this.player.pos.z);
+        if (fps !== null) {
+          document.getElementById('fps-display').textContent = `FPS: ${fps}`;
+        }
+
+        if (this.player.occupiedVehicle) {
+          const kmh = Math.round(Math.abs(this.patcar.speed) * 3.6);
+          document.getElementById('speed-kmh').textContent = String(kmh);
+          document.getElementById('pill-light').className = `lamp-pill ${this.patcar.headLightOn ? 'on-light' : ''}`;
+          document.getElementById('pill-pat').className = `lamp-pill ${this.patcar.patLightOn ? 'on-red' : ''}`;
+          document.getElementById('pill-siren').className = `lamp-pill ${this.patcar.sirenOn ? 'on-siren' : ''}`;
+          document.getElementById('pill-cam').textContent = this.patcar.interiorView ? '車内視点' : '外視点';
+        }
+
+        // ミニマップ描画
+        const mCanvas = document.getElementById('minimap-canvas');
+        const ctx = mCanvas.getContext('2d');
+        ctx.clearRect(0, 0, 156, 156);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 156, 156);
+
+        const scale = 0.22;
+        const cx = 78;
+        const cy = 78;
+        const px = this.player.pos.x;
+        const pz = this.player.pos.z;
+
+        // 道路網
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx + (0 - px) * scale, cy + (-210 - pz) * scale);
+        ctx.lineTo(cx + (0 - px) * scale, cy + (210 - pz) * scale);
+        ctx.moveTo(cx + (-210 - px) * scale, cy + (0 - pz) * scale);
+        ctx.lineTo(cx + (210 - px) * scale, cy + (0 - pz) * scale);
+        ctx.stroke();
+
+        // 高速道路
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cx + (-260 - px) * scale, cy + (-210 - pz) * scale);
+        ctx.lineTo(cx + (260 - px) * scale, cy + (-210 - pz) * scale);
+        ctx.stroke();
+
+        // パトカーマーカー
+        const carX = cx + (this.patcar.pos.x - px) * scale;
+        const carY = cy + (this.patcar.pos.z - pz) * scale;
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(carX, carY, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // プレイヤーマーカー
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      loop() {
+        requestAnimationFrame(() => this.loop());
+
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
+        this.lastFrameTime = now;
+        this.elapsedSec += dt;
+
+        this.fpsAccum += dt;
+        this.fpsFrames += 1;
+        let measuredFps = null;
+        if (this.fpsAccum >= 0.5) {
+          measuredFps = Math.round(this.fpsFrames / this.fpsAccum);
+          this.fpsAccum = 0;
+          this.fpsFrames = 0;
+        }
+
+        if (!this.menuOpen) {
+          this.settings.update({
+            simMinutes: (this.settings.state.simMinutes + dt * this.settings.state.timeScale) % 1440
+          });
+        }
+
+        const focusPos = this.player.occupiedVehicle ? this.patcar.pos : this.player.pos;
+        const { isNight } = this.sky.update(this.settings.state.simMinutes, this.elapsedSec, focusPos);
+        this.world.update(this.settings.state.simMinutes, this.elapsedSec, isNight);
+
+        if (!this.menuOpen && !this.dialogOpen) {
+          this.patcar.update(
+            dt,
+            {
+              occupied: this.player.occupiedVehicle,
+              forward: this.input.forward || this.input.stickY > 0.25,
+              backward: this.input.backward || this.input.stickY < -0.25,
+              left: this.input.left || this.input.stickX < -0.25,
+              right: this.input.right || this.input.stickX > 0.25
+            },
+            isNight,
+            this.elapsedSec,
+            this.trafficNpc.vehicles,
+            this.trafficNpc.npcs
+          );
+          this.updatePlayerMovement(dt);
+          this.trafficNpc.update(dt, this.elapsedSec, this.patcar.pos, this.patcar.sirenOn);
+        } else {
+          // メニュー中もライト・赤色灯の演出は維持
+          this.patcar.update(dt, { occupied: false }, isNight, this.elapsedSec, [], []);
+        }
+
+        this.sirenAudio.update(dt);
+        this.updateCamera();
+        this.updateInteractPrompt();
+        this.updateHudAndMinimap(measuredFps);
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    new PoliceSimulatorGame();
+  </script>
+</body>
+</html>
